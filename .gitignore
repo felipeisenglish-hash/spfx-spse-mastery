@@ -1,4 +1,20 @@
-# Local user progress & runtime state
+# Environment & secret files — NEVER upload to GitHub
+.env
+.env.*
+*.env
+.envrc
+*.pem
+*.key
+*.pfx
+*.p12
+*.cer
+*.crt
+*secret*
+*credential*
+*.local.json
+config.local.*
+
+# Local user progress & runtime state (may contain company farm URLs)
 academy-app/data/
 modules/*/submissions/*.md
 modules/*/submissions/*.json

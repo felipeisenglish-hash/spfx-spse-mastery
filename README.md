@@ -1,5 +1,13 @@
 # SPFx Mastery Academy v2 — SharePoint Server Subscription Edition (SPSE)
 
+![Status: In Development](https://img.shields.io/badge/Status-In%20Development-d97706?style=flat-square)
+![Content: AI-Generated](https://img.shields.io/badge/Content-AI--Generated-0078d4?style=flat-square)
+![Reviewed by: Felipe Coutinho Ferrezin](https://img.shields.io/badge/Reviewed%20by-Felipe%20Coutinho%20Ferrezin-03787c?style=flat-square)
+![Active Branch: dev](https://img.shields.io/badge/Active%20Branch-dev-0f9d58?style=flat-square)
+
+> **Notice — AI-Generated & In Development:**
+> This project is **AI-generated and reviewed by Felipe Coutinho Ferrezin**. It is actively **in development**, with continuous content, lab, and UX improvements delivered in each update on the `dev` branch before being promoted to `main`.
+
 **Live Interactive Training App (GitHub Pages):** https://felipeisenglish-hash.github.io/spfx-spse-mastery/
 
 An interactive, zero-dependency, **Admin-to-Expert** training platform for mastering the **SharePoint Framework (SPFx v1.4.1 / v1.5)** on **SharePoint Server Subscription Edition (SPSE)**.
@@ -68,6 +76,11 @@ This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workfl
 ```
 
 ---
+
+## Branch & Environment Safety Policy
+
+- **Development Branch (`dev`):** All ongoing updates and improvements are committed to `dev`. The `main` branch remains untouched until changes are reviewed and merged.
+- **No Environment / Secret Uploads:** `.env`, `.env.*`, certificates, credentials, and local runtime state (`academy-app/data/`, local farm URLs, and submissions) are strictly excluded via [`.gitignore`](./.gitignore) and must **never** be committed or uploaded to GitHub.
 
 ## Zero-Change Farm Safety Principles
 

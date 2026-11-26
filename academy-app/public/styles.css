@@ -792,6 +792,22 @@ textarea.input-area:focus, input.input-text:focus { outline: none; border-color:
 .roadmap-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; }
 .roadmap-card.unlocked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary-soft); }
 
+/* ===== Attribution & Development Notice Bar ===== */
+.dev-notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 20px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  font-size: 12.2px;
+  color: var(--text-secondary);
+}
+.dev-notice-text strong { color: var(--text); }
+.dev-notice-sep { color: var(--border-strong); font-weight: 700; }
+
 /* ===== Modal & Toast ===== */
 .modal-backdrop {
   position: fixed;
