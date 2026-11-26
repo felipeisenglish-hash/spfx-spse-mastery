@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPFx Mastery Academy v2 — SharePoint Server Subscription Edition</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%2303787c'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Segoe UI,Arial,sans-serif' font-weight='800' font-size='15'%3ESP%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Course Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">SP</div>
+        <div class="brand-text">
+          <div class="brand-title">SPFx Mastery <span class="v2-badge">v2</span></div>
+          <div class="brand-sub">Admin-to-Expert · SPSE</div>
+        </div>
+        <button class="icon-btn mobile-only" id="close-sidebar-btn" title="Close sidebar" aria-label="Close sidebar">✕</button>
+      </div>
+
+      <div class="env-pills">
+        <span class="pill pill-teal" title="SharePoint Server Subscription Edition supports SPFx v1.0–v1.5 (v1.4.1 baseline)">SPFx v1.4.1 / v1.5</span>
+        <span class="pill pill-green" title="All farm checks are 100% read-only">Zero-Change Safe</span>
+      </div>
+
+      <!-- Overall Course Progress -->
+      <div class="progress-card">
+        <div class="progress-card-head">
+          <span>Module 1 Gate Progress</span>
+          <strong id="sidebar-unlocked-label">1 / 10 Modules</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="sidebar-mastery-bar" style="width: 10%"></div>
+        </div>
+        <div class="gate-mini-grid">
+          <div class="gate-mini">
+            <span class="gate-mini-label">Checks</span>
+            <strong id="mini-checks-pct">0/18</strong>
+          </div>
+          <div class="gate-mini">
+            <span class="gate-mini-label">Lab MCQ</span>
+            <strong id="mini-lab-score">0/100</strong>
+          </div>
+          <div class="gate-mini">
+            <span class="gate-mini-label">Exam</span>
+            <strong id="mini-exam-pct">0/14</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10-Module Curriculum List -->
+      <nav class="module-nav" id="module-nav"></nav>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="sidebar-footer">
+        <button class="sidebar-action-btn" id="open-cheatsheet-btn">
+          <span>⚡</span> SPSE vs. SPO Cheat Sheet
+        </button>
+        <div class="sidebar-footer-row">
+          <button class="sidebar-action-btn compact" id="open-safety-btn" title="Company Test Environment Safety Rules">
+            <span>🛡️</span> Safety Rules
+          </button>
+          <button class="sidebar-action-btn compact" id="theme-toggle-btn" title="Toggle Light/Dark Mode">
+            <span id="theme-icon">🌙</span> <span id="theme-label">Dark</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="toggle-sidebar-btn" title="Toggle navigation" aria-label="Toggle navigation">☰</button>
+          <div class="breadcrumb">
+            <span class="breadcrumb-phase" id="topbar-phase">Phase 1 · Foundations</span>
+            <h1 class="breadcrumb-title" id="topbar-title">Module 1: From SharePoint Admin to SPFx</h1>
+          </div>
+        </div>
+
+        <nav class="tab-switcher" role="tablist" aria-label="Module Views">
+          <button class="tab-btn active" data-tab="lesson" role="tab" aria-selected="true">
+            <span class="tab-icon">📖</span> Lesson
+            <span class="tab-badge" id="tab-lesson-badge">0/18</span>
+          </button>
+          <button class="tab-btn" data-tab="lab" role="tab" aria-selected="false">
+            <span class="tab-icon">🛠️</span> Hands-On Lab
+            <span class="tab-badge" id="tab-lab-badge">0/100</span>
+          </button>
+          <button class="tab-btn" data-tab="farmkit" role="tab" aria-selected="false">
+            <span class="tab-icon">🔍</span> Farm Field Kit
+          </button>
+          <button class="tab-btn" data-tab="exam" role="tab" aria-selected="false">
+            <span class="tab-icon">🎓</span> Mastery Test
+            <span class="tab-badge" id="tab-exam-badge">0/14</span>
+          </button>
+          <button class="tab-btn" data-tab="roadmap" role="tab" aria-selected="false">
+            <span class="tab-icon">🗺️</span> Roadmap
+          </button>
+        </nav>
+
+        <div class="topbar-right">
+          <span class="sync-status" id="sync-status" title="Synced directly to your Sharepoint workspace files">
+            <span class="sync-dot"></span> Synced
+          </span>
+          <button class="btn btn-ghost btn-sm" id="focus-mode-btn" title="Hide sidebar for distraction-free study">
+            Focus
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content" id="main-content">
+        <div class="loading-state">Loading SPFx Mastery Academy v2...</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Root -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modal-card"></div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="./data-content.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
