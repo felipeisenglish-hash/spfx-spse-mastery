@@ -28,12 +28,14 @@ Suppose a user opens a page inside the Onboarding subsite: `https://intranet.cor
 - `pageContext.site.absoluteUrl` -> `https://intranet.corp.local/sites/hr` (the Site Collection)
 - `pageContext.web.absoluteUrl` -> `https://intranet.corp.local/sites/hr/onboarding` (the exact current Site/Web)
 
-### Check On Any Farm (100% Read-Only)
-1. Open ANY SharePoint site in your browser and paste `/_api/web?$select=Title,Url,WebTemplate` at the end of the site URL — you immediately see that Web's exact title, URL, and template!
-2. Press `F12` -> **Console** on any SharePoint page and run:
-   ```js
-   ({ web: _spPageContextInfo.webAbsoluteUrl, site: _spPageContextInfo.siteAbsoluteUrl, isAdmin: _spPageContextInfo.isSiteAdmin })
-   ```
+### Check On Any Farm (100% Read-Only SharePoint REST API v1)
+Replace `https://spse-test.company.local/sites/it` with your real full site URL (never rely on legacy `_spPageContextInfo`, which is unavailable on Modern SPSE pages!):
+1. **Inspect Web Title, URL & Template:**
+   `https://spse-test.company.local/sites/it/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language`
+2. **Compare Parent Site Collection (`site`):**
+   `https://spse-test.company.local/sites/it/_api/site?$select=Id,Url,ServerRelativeUrl`
+3. **Check Your Identity & Site Admin Flag:**
+   `https://spse-test.company.local/sites/it/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin`
 
 ---
 
@@ -53,8 +55,8 @@ As an Admin, remember the headaches of older SharePoint customizations:
 4. **SPFx solves all three:** 100% browser-side (JavaScript/TypeScript + HTML + CSS) — **zero C# code runs on your SharePoint servers**, no `<iframe>`, strictly runs with **the signed-in user's own SharePoint permissions** (never elevates privileges), and is centrally governed via **App Catalogs (`.sppkg`)**.
 
 ### Check On Any Farm (100% Read-Only)
-- Open any page and check the URL & UI: Modern pages use the `+` canvas button and have `SitePages/*.aspx` without the Classic blue ribbon; Modern lists show the clean command bar (`+ New`, `Edit in grid view`) instead of the Classic `Items / List` ribbon tabs.
-- In F12 Console, check `_spPageContextInfo.isSiteAdmin` and whether the page uses `modern` experience before promising any SPFx Extension!
+- **Check Site Template via REST API:** Open `https://spse-test.company.local/sites/it/_api/web?$select=Title,Url,WebTemplate,Configuration` (`STS` + `3` = Modern Team, `SITEPAGEPUBLISHING` + `0` = Modern Communication, `STS` + `0` = Classic Team).
+- **Visual List Check:** Modern lists show the clean command bar (`+ New`, `Edit in grid view`), whereas Classic lists show the top ribbon tabs (`Browse | Items | List`). Confirm Modern experience before promising any SPFx Extension!
 
 ---
 
@@ -79,8 +81,8 @@ When a user opens a SharePoint page with an SPFx Web Part, your **SharePoint Ser
 | Data APIs | **`SPHttpClient` + SharePoint REST v1 (`/_api/...`)** | `MSGraphClient`, `AadHttpClient` |
 
 ### Check On Any Farm (100% Read-Only)
-- **Check Farm Version in Browser:** Visit `https://<your-farm>/_vti_pvt/service.cnf` (build `16.0.14326+` = SPSE) or run `(Get-SPFarm).BuildVersion` in SharePoint Management Shell (read-only!).
 - **Audit Any Vendor's Code Before Deploying:** Open `package.json` and check `@microsoft/sp-webpart-base`. If the version is `1.6.0` or higher, stop immediately — it was built for SharePoint Online, not SPSE!
+- **Optional Server Admin Reference (SharePoint Management Shell):** When you have server access, run `(Get-SPFarm).BuildVersion` (read-only) to confirm the exact SPSE build & Feature Update level (`16.0.14326+` = SPSE).
 
 ---
 
@@ -90,14 +92,14 @@ When a user opens a SharePoint page with an SPFx Web Part, your **SharePoint Ser
 One of the best gifts of SPFx on SPSE is that you can build and preview custom Web Parts **without ever uploading a file to SharePoint**:
 
 1. **Local Workbench (`gulp serve` -> `https://localhost:4321/temp/workbench.html`):** Runs 100% offline on your laptop using fake mock data. Zero contact with SharePoint. *(Bonus: Microsoft removed Local Workbench from modern SPO, but it STILL works in SPSE SPFx v1.4.1/v1.5!)*
-2. **Hosted Workbench (`gulp serve --nobrowser` -> `https://<any-spse-site>/_layouts/15/workbench.aspx`):** Opens a built-in test canvas page already installed on SharePoint Server. That page connects to **your own laptop's `localhost:4321`** strictly inside **your own browser session**!
+2. **Hosted Workbench (`gulp serve --nobrowser` -> `https://spse-test.company.local/sites/it/_layouts/15/workbench.aspx`):** Opens a built-in test canvas page already installed on SharePoint Server. That page connects to **your own laptop's `localhost:4321`** strictly inside **your own browser session**!
    - **Nothing is uploaded or saved to the farm.**
    - **No other user can see your Web Part.**
    - As long as your Web Part only performs read-only `GET` queries, your company's test farm stays **100% untouched**!
 3. **App Catalog Deployment (Production / Approved Shared Testing):** Only when ready and approved do admins upload the `.sppkg` package to either a **Site Collection App Catalog** (isolated to 1 site collection — safest!) or a **Web Application App Catalog** (shared across the web app).
 
 ### Check On Any Farm (100% Read-Only)
-- Navigate to `https://<your-test-site>/_layouts/15/workbench.aspx`. If the blank SharePoint Workbench canvas loads with a `+` button, SPFx Hosted Workbench is ready on that farm — and simply visiting it changes nothing!
+- Open `https://spse-test.company.local/sites/it/_layouts/15/workbench.aspx` (replacing the base URL with your own full site URL). If the blank SharePoint Workbench canvas loads with a `+` button, SPFx Hosted Workbench is ready on that farm — and simply visiting it changes nothing!
 
 ---
 
@@ -131,16 +133,20 @@ Think of an `.sppkg` file as the modern, safe cousin of a `.wsp` file — in fac
 ### Plain-English Explanation
 Because SPSE does not have Microsoft Graph (`MSGraphClient`), SPFx talks to SharePoint using **SharePoint REST API v1** — ordinary HTTPS URLs starting with `/_api/`. Every read-only `GET` URL can even be pasted straight into your browser address bar while signed into any SPSE site!
 
-### Concrete Examples You Can Try Read-Only Right Now
-| What You Want to Check | Safe Read-Only URL |
-| :--- | :--- |
-| Current Site title & template | `<webUrl>/_api/web?$select=Title,Url,WebTemplate` |
-| Who am I & am I Site Admin? | `<webUrl>/_api/web/currentuser?$select=Title,LoginName,Email,IsSiteAdmin` |
-| All visible Lists & item counts | `<webUrl>/_api/web/lists?$select=Title,ItemCount&$filter=Hidden eq false` |
-| Newest 10 items from "Announcements" | `<webUrl>/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title,Created&$orderby=Created desc&$top=10` |
-| Only "Active" items from "IT Tickets" | `<webUrl>/_api/web/lists/getbytitle('IT%20Tickets')/items?$select=Id,Title,Status&$filter=Status eq 'Active'&$top=20` |
+### Concrete Full-URL Examples You Can Try Read-Only Right Now
+*(Replace `https://spse-test.company.local/sites/it` with your full SPSE site URL — or enter your URL once in the Web App's **Farm Field Kit** to auto-fill every check locally!)*
 
-### Purpose of `$select`, `$top`, and OData Encoding
+| What You Want to Check | Validated Read-Only Full REST URL |
+| :--- | :--- |
+| Current Site title, URL & template | `https://spse-test.company.local/sites/it/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language` |
+| Parent Site Collection (`site`) | `https://spse-test.company.local/sites/it/_api/site?$select=Id,Url,ServerRelativeUrl` |
+| Who am I & am I Site Admin? | `https://spse-test.company.local/sites/it/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin` |
+| All visible Lists & item counts | `https://spse-test.company.local/sites/it/_api/web/lists?$select=Title,ItemCount,BaseTemplate&$filter=Hidden eq false` |
+| Newest 10 items from "Announcements" | `https://spse-test.company.local/sites/it/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title,Created&$orderby=Created desc&$top=10` |
+| Only "Active" items from "IT Tickets" | `https://spse-test.company.local/sites/it/_api/web/lists/getbytitle('IT%20Tickets')/items?$select=Id,Title,Status&$filter=Status eq 'Active'&$top=20` |
+
+### Purpose of `$select`, `$top`, Internal Names & OData Encoding
 - **`$select` & `$top`:** Without them, SharePoint returns 50+ hidden system columns and huge payloads, slowing down the browser and stressing your farm's SQL Server!
 - **Spaces & Apostrophes:** Spaces become `%20` (`IT%20Tickets`) and apostrophes inside OData single quotes must be doubled (`CEO's News` -> `CEO''s%20News`).
+- **Internal Column Names:** Always use the column's **Internal Name** in `$filter` (and ensure the column is indexed on lists with > 5,000 items).
 - **Built-in Security:** REST API calls from the browser always run as the **logged-in user**. If a user doesn't have permission to read an HR Salary list, `/_api/web/lists/getbytitle('HR%20Salary')/items` automatically returns `403 Access Denied`!

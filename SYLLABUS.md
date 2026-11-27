@@ -13,7 +13,7 @@ Before writing a single line of SPFx code, every SPSE expert internalizes how **
 | **UI Component Library** | **Office UI Fabric React v5.x** | Fluent UI React v8 / v9 |
 | **Build Toolchain** | Gulp v3 + Webpack v3 (`@microsoft/sp-build-web`) | Heft / Gulp v4 + Webpack v5 |
 | **Local Workbench** | **Available** (`https://localhost:4321/temp/workbench.html`) | Removed (Hosted Workbench only) |
-| **Hosted Workbench** | Available (`https://<site>/_layouts/15/workbench.aspx`) | Available (`/_layouts/15/workbench.aspx`) |
+| **Hosted Workbench** | Available (e.g., `https://spse-test.company.local/sites/it/_layouts/15/workbench.aspx`) | Available (`/_layouts/15/workbench.aspx`) |
 | **Page Support** | Web Parts: **Classic & Modern**; Extensions: **Modern only** | Primarily Modern |
 | **Authentication / APIs** | On-prem Auth (NTLM/Kerberos/SAML/OIDC) + **SharePoint REST API v1 (`SPHttpClient`)** + `HttpClient` | Entra ID + `MSGraphClient` + `AadHttpClient` |
 | **Cloud-Only Features** | **Not Supported:** MSGraphClient, AadHttpClient, Teams Tabs, Viva ACEs, Form Customizers, Library Components | Supported |

@@ -380,25 +380,33 @@
         </div>`;
     }
 
+    const activeFarmUrl = cleanUrl(appState.serverData?.state?.farmKit?.webUrl);
+    const resolveFarmCmd = (rawCmd) =>
+      String(rawCmd || '').replace(/https:\/\/spse-test\.company\.local\/sites\/it/g, activeFarmUrl);
+
     const farmChecksHtml = ch.farmChecks?.length
       ? `
       <div class="farm-check-box">
         <div class="farm-check-head">
-          <strong style="font-size:14.5px; color:var(--text)">🔍 Check On Any SPSE Farm (100% Read-Only)</strong>
-          <button class="btn btn-secondary btn-sm" id="open-farmkit-from-lesson">Open Live Farm Field Kit →</button>
+          <div>
+            <strong style="font-size:14.5px; color:var(--text)">🔍 Check On Any SPSE Farm (100% Read-Only REST API)</strong>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px">Auto-filled with your local Farm Field Kit URL: <code>${esc(activeFarmUrl)}</code></div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="open-farmkit-from-lesson">Change URL in Farm Field Kit →</button>
         </div>
         ${ch.farmChecks
-          .map(
-            (fc, idx) => `
+          .map((fc, idx) => {
+            const resolvedCmd = resolveFarmCmd(fc.cmd);
+            return `
           <div class="farm-check-item">
             <div class="farm-check-top">
-              <strong style="font-size:12.8px">${esc(fc.label)}</strong>
-              <button class="btn btn-ghost btn-sm" data-copy-cmd="${esc(fc.cmd)}" data-copy-label="command #${idx + 1}">📋 Copy</button>
+              <strong style="font-size:12.8px">${fmtInline(fc.label)}</strong>
+              <button class="btn btn-ghost btn-sm" data-copy-cmd="${esc(resolvedCmd)}" data-copy-label="command #${idx + 1}">📋 Copy</button>
             </div>
-            <code class="farm-cmd">${esc(fc.cmd)}</code>
-            <p style="margin:6px 0 0; font-size:12.5px; color:var(--text-secondary)"><strong>Why it helps:</strong> ${esc(fc.why)}</p>
-          </div>`
-          )
+            <code class="farm-cmd">${esc(resolvedCmd)}</code>
+            <p style="margin:6px 0 0; font-size:12.5px; color:var(--text-secondary)"><strong>Why it helps:</strong> ${fmtInline(fc.why)}</p>
+          </div>`;
+          })
           .join('')}
       </div>`
       : '';
@@ -500,11 +508,11 @@
           <div class="concept-grid">
             <div class="concept-box purpose">
               <div class="concept-box-title">🎯 Why This Matters (Purpose)</div>
-              <p>${esc(ch.purpose)}</p>
+              <p>${fmtInline(ch.purpose)}</p>
             </div>
             <div class="concept-box analogy">
               <div class="concept-box-title">🧭 SharePoint Admin Analogy</div>
-              <p>${esc(ch.analogy)}</p>
+              <p>${fmtInline(ch.analogy)}</p>
             </div>
           </div>
 
@@ -845,76 +853,59 @@
     return {
       browserChecks: [
         {
-          title: '1. Confirm SPSE Farm Build & Feature Update',
-          purpose: 'Check exact SharePoint build number without needing Central Admin or RDP.',
-          cmd: `${origin}/_vti_pvt/service.cnf`
+          title: '1. Inspect Current Site (Web), Exact URL & Classic/Modern Template',
+          purpose: 'Check Web title, exact URL, and site template (STS#3 = Modern Team, SITEPAGEPUBLISHING#0 = Modern Comm, STS#0 = Classic Team).',
+          cmd: `${web}/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language`
         },
         {
-          title: '2. Open SPFx Hosted Workbench (Zero-Change Preview)',
-          purpose: 'Confirm SPFx Hosted Workbench loads on this site (zero server uploads!).',
-          cmd: `${web}/_layouts/15/workbench.aspx`
+          title: '2. Inspect Parent Site Collection (SPSite)',
+          purpose: 'Confirm the Site Collection boundary and GUID (clearly separates site vs. web).',
+          cmd: `${web}/_api/site?$select=Id,Url,ServerRelativeUrl`
         },
         {
-          title: '3. Inspect Current Site (Web) Title, URL & Template',
-          purpose: 'Verify exact Web URL, site template (STS#3 = Modern Team, SITEPAGEPUBLISHING#0 = Comm), and metadata.',
-          cmd: `${web}/_api/web?$select=Title,Url,WebTemplate,ServerRelativeUrl`
+          title: '3. Check Your Authenticated Identity & Site Admin Flag',
+          purpose: 'Replaces deprecated _spPageContextInfo — shows exact LoginName, Email, and IsSiteAdmin via pure REST.',
+          cmd: `${web}/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin`
         },
         {
-          title: '4. Inspect Parent Site Collection (SPSite)',
-          purpose: 'Confirm the Site Collection boundary and GUID.',
-          cmd: `${web}/_api/site?$select=Url,Id`
-        },
-        {
-          title: '5. Check Your Authenticated Identity & Site Admin Flag',
-          purpose: 'Verify LoginName, Email, and whether your browser session is Site Collection Admin.',
-          cmd: `${web}/_api/web/currentuser?$select=Title,LoginName,Email,IsSiteAdmin`
-        },
-        {
-          title: '6. List All Visible Lists & Spot 5,000-Item Thresholds',
-          purpose: 'View every non-hidden List/Library and its exact ItemCount in one shot.',
+          title: '4. List All Visible Lists, Templates & Spot 5,000-Item Thresholds',
+          purpose: 'View every non-hidden List/Library, its BaseTemplate, and exact ItemCount in one read-only GET call.',
           cmd: `${web}/_api/web/lists?$select=Title,ItemCount,BaseTemplate&$filter=Hidden eq false`
         },
         {
-          title: `7. Preview Newest 10 Items in "${listName}"`,
-          purpose: 'Best-practice read-only REST query with $select, $orderby, and $top=10.',
+          title: `5. Preview Newest 10 Items in "${listName}"`,
+          purpose: 'Best-practice read-only REST query using $select, $orderby, and $top=10.',
           cmd: `${web}/_api/web/lists/getbytitle('${encList}')/items?$select=Id,Title,Created&$orderby=Created desc&$top=10`
         },
         {
-          title: `8. Filter "${listName}" Where ${filterField} = "${filterVal}"`,
-          purpose: 'Shows OData single-quote doubling & %20 URL encoding ready to test live.',
+          title: `6. Filter "${listName}" Where ${filterField} = "${filterVal}"`,
+          purpose: 'Use the column\'s Internal Name (must be indexed on lists > 5,000 items); auto-escapes spaces & apostrophes.',
           cmd: `${web}/_api/web/lists/getbytitle('${encList}')/items?$select=Id,Title,${encodeURIComponent(filterField)}&$filter=${encodeURIComponent(filterField)} eq '${encFilterVal}'&$top=20`
-        }
-      ],
-      consoleChecks: [
-        {
-          title: 'Instant Page Context Dump (F12 -> Console)',
-          purpose: 'Reveals Web URL, Site Collection URL, User, Site Admin status, and UI culture on any open SharePoint page.',
-          cmd: 'console.table({ webUrl: _spPageContextInfo.webAbsoluteUrl, siteUrl: _spPageContextInfo.siteAbsoluteUrl, user: _spPageContextInfo.userLoginName, isSiteAdmin: _spPageContextInfo.isSiteAdmin, culture: _spPageContextInfo.currentCultureName })'
         },
         {
-          title: 'Classic vs. Modern Experience Check (F12 -> Console)',
-          purpose: 'Tells you immediately whether SPFx Extensions (Modern-only) can run on this page.',
-          cmd: '({ isModernCanvas: !!document.querySelector(".CanvasZone, [data-sp-feature-tag]"), listTitle: _spPageContextInfo.listTitle || "(Page)", webTemplate: _spPageContextInfo.webTemplate })'
+          title: '7. Open SPFx Hosted Workbench (Zero-Change Preview Canvas)',
+          purpose: 'Confirm SharePoint\'s built-in SPFx test canvas loads on this site (zero server uploads or changes!).',
+          cmd: `${web}/_layouts/15/workbench.aspx`
         }
       ],
       powershellChecks: [
         {
-          title: 'Check SPSE Farm Build Version (Read-Only)',
-          purpose: 'Verify exact SPSE Feature Update level (23H1 / 24H1 / 25H1 / 26H1) via SharePoint Management Shell.',
+          title: 'Check SPSE Farm Build Version (Server Shell — Read-Only)',
+          purpose: 'Verify exact SPSE Feature Update level (23H1–26H1) via SharePoint Management Shell.',
           cmd: '(Get-SPFarm).BuildVersion'
         },
         {
-          title: 'List All Web Applications & URLs (Read-Only)',
+          title: 'List All Web Applications & URLs (Server Shell — Read-Only)',
           purpose: 'Map IIS Web Applications in the farm without modifying anything.',
           cmd: 'Get-SPWebApplication | Select DisplayName, Url'
         },
         {
-          title: 'Audit All Site Collection App Catalogs (Read-Only)',
+          title: 'Audit All Site Collection App Catalogs (Server Shell — Read-Only)',
           purpose: 'See which Site Collections already have isolated App Catalogs enabled.',
           cmd: 'Get-SPSiteCollectionAppCatalog'
         },
         {
-          title: 'List Installed Apps / SPFx Solutions on Target Site (Read-Only)',
+          title: 'List Installed Apps / SPFx Solutions on Target Site (Server Shell — Read-Only)',
           purpose: 'Check which apps are installed on this specific Web without touching them.',
           cmd: `Get-SPAppInstance -Web "${web}" | Select Title, Status, Id`
         }
@@ -940,14 +931,17 @@
         .join('');
 
     return `
-      <h3 style="margin:18px 0 8px">1. Browser Address Bar Checks (Paste While Signed Into SPSE — 100% HTTP GET)</h3>
-      <div class="kit-grid">${renderCards(data.browserChecks, 'Browser URL')}</div>
+      <h3 style="margin:18px 0 8px">1. Validated Read-Only SharePoint REST API v1 Checks (Full URLs — Paste Directly in Browser)</h3>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--text-secondary)">100% HTTP <code>GET</code> — works across both Classic and Modern SPSE sites without relying on deprecated <code>_spPageContextInfo</code>. Pasting a URL in your browser returns XML; SPFx receives clean JSON using the exact same URL.</p>
+      <div class="kit-grid">${renderCards(data.browserChecks, 'REST URL')}</div>
 
-      <h3 style="margin:24px 0 8px">2. Browser DevTools (F12 -> Console) Instant Page Inspectors</h3>
-      <div class="kit-grid">${renderCards(data.consoleChecks, 'Console snippet')}</div>
-
-      <h3 style="margin:24px 0 8px">3. Read-Only SharePoint Management Shell Audit Commands (Admins — Zero Changes)</h3>
-      <div class="kit-grid">${renderCards(data.powershellChecks, 'PowerShell command')}</div>
+      <details class="card" style="margin-top:22px; padding:16px 20px">
+        <summary style="cursor:pointer; font-weight:700; font-size:14.5px; color:var(--text)">
+          Optional: Server-Side Admin Reference (SharePoint Management Shell — Read-Only <code>Get-SP*</code>)
+        </summary>
+        <p style="margin:8px 0 12px; font-size:13px; color:var(--text-secondary)">These optional PowerShell commands require SharePoint Server access and are strictly read-only. You do not need them for browser-based REST inspection.</p>
+        <div class="kit-grid">${renderCards(data.powershellChecks, 'PowerShell command')}</div>
+      </details>
     `;
   }
 
@@ -958,9 +952,9 @@
     return `
       <div class="hero-banner">
         <div>
-          <span class="pill pill-green">🛡️ 100% Read-Only · Works On ANY SharePoint Server SE Farm</span>
+          <span class="pill pill-green">🛡️ 100% Read-Only REST API · Works On ANY SharePoint Server SE Farm</span>
           <h2>Portable SPSE Farm Field Kit</h2>
-          <p>Walk up to ANY SharePoint Server Subscription Edition farm, type the site URL &amp; list name below, and immediately get ready-to-copy read-only URLs, F12 console checks, and PowerShell audit commands.</p>
+          <p>Enter ANY SharePoint Server Subscription Edition site URL &amp; list name below to generate ready-to-copy <strong>full URLs</strong> (no placeholders!) — also auto-fills every Lesson chapter's "Check On Any Farm" box locally.</p>
         </div>
       </div>
 
@@ -997,7 +991,7 @@
       <div class="card" style="margin-top:24px">
         <div class="card-header" style="margin-bottom:6px">
           <div>
-            <h3 class="card-title">4. Pre-Upload Offline <code>.sppkg</code> Vendor Audit Checklist</h3>
+            <h3 class="card-title">2. Pre-Upload Offline <code>.sppkg</code> Vendor Audit Checklist</h3>
             <p class="card-subtitle">Run through these 6 checks on your laptop BEFORE approving any <code>.sppkg</code> for a farm App Catalog.</p>
           </div>
           <span class="pill ${checks.length === CONTENT.sppkgAuditChecklist.length ? 'pill-green' : 'pill-muted'}" id="fk-audit-pill">${checks.length} / ${CONTENT.sppkgAuditChecklist.length} Checked</span>
@@ -1342,7 +1336,53 @@
           <tbody id="roadmap-matrix-body">${renderRoadmapRows(appState.roadmapSearch)}</tbody>
         </table>
       </div>
+
+      <div class="card" style="margin-top:22px">
+        <div class="card-header">
+          <div>
+            <span class="pill pill-amber">Release History</span>
+            <h3 class="card-title" style="margin-top:6px">📋 Dedicated Changelog — What Changed Each Version</h3>
+            <p class="card-subtitle">Every improvement is developed and validated on <code>dev</code> before promoting to <code>main</code>.</p>
+          </div>
+        </div>
+        ${renderChangelogEntries()}
+      </div>
     `;
+  }
+
+  function renderChangelogEntries() {
+    return (CONTENT.changelog || [])
+      .map(
+        (rel) => `
+      <div class="changelog-entry">
+        <div class="changelog-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+            <strong style="font-size:15px">${esc(rel.version)}</strong>
+            <span class="pill ${esc(rel.badgeClass)}">${esc(rel.status)}</span>
+            <span style="font-size:12px; color:var(--text-muted)">${esc(rel.date)}</span>
+          </div>
+          <span class="pill pill-blue">${esc(rel.reviewer)}</span>
+        </div>
+        <ul class="changelog-list">
+          ${rel.highlights.map((h) => `<li>${fmtInline(h)}</li>`).join('')}
+        </ul>
+      </div>`
+      )
+      .join('');
+  }
+
+  function openChangelogModal() {
+    openModal(`
+      <div class="card-header">
+        <div>
+          <span class="pill pill-amber">📋 Version Changelog</span>
+          <h2 class="card-title" style="margin-top:6px; font-size:19px">What's New in SPFx Mastery Academy</h2>
+          <p class="card-subtitle">Improvements are validated on <code>dev</code> before promoting to <code>main</code>.</p>
+        </div>
+        <button class="icon-btn" data-close-modal aria-label="Close">✕</button>
+      </div>
+      ${renderChangelogEntries()}
+    `);
   }
 
   function wireRoadmapEvents(root) {
@@ -1422,7 +1462,7 @@
         <button class="icon-btn" data-close-modal aria-label="Close">✕</button>
       </div>
       <ul style="color:var(--text-secondary); padding-left:20px">
-        <li style="margin-bottom:10px"><strong>1. Read-Only Farm Checks Only:</strong> Every browser URL, F12 console check, and PowerShell command in the <strong>Farm Field Kit</strong> is strictly read-only (<code>GET</code> / <code>Get-SP*</code>).</li>
+        <li style="margin-bottom:10px"><strong>1. Read-Only REST API Checks Only:</strong> Every browser URL in the <strong>Farm Field Kit</strong> and Lesson chapters uses validated read-only SharePoint REST API v1 <code>GET</code> calls (with optional read-only <code>Get-SP*</code> server references kept separate).</li>
         <li style="margin-bottom:10px"><strong>2. Never Upload .sppkg Without Approval:</strong> Audit <code>.sppkg</code> files offline on your laptop (rename to <code>.zip</code>) before touching any App Catalog.</li>
         <li style="margin-bottom:10px"><strong>3. Hosted Workbench Leaves Zero Footprint:</strong> Previewing via <code>/_layouts/15/workbench.aspx</code> loads code strictly in your own browser tab — invisible to coworkers and zero files saved to SharePoint.</li>
         <li><strong>4. Admin Governance First:</strong> We teach full Site Collection vs. Web App App Catalog deployment and rollback runbooks thoroughly without executing changes on your company test farm.</li>
@@ -1489,6 +1529,7 @@
 
     document.getElementById('open-cheatsheet-btn').addEventListener('click', openCheatSheetModal);
     document.getElementById('open-safety-btn').addEventListener('click', openSafetyModal);
+    document.getElementById('open-changelog-btn')?.addEventListener('click', openChangelogModal);
 
     document.getElementById('toggle-sidebar-btn').addEventListener('click', () => {
       if (window.innerWidth <= 860) {

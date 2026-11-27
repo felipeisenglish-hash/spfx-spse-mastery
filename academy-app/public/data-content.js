@@ -150,7 +150,7 @@ window.ACADEMY_CONTENT = {
     { dim: 'UI Component Library', spse: 'Office UI Fabric React v5.x', spo: 'Fluent UI React v8 / v9', trap: 'High' },
     { dim: 'Build Toolchain', spse: 'Gulp v3 + Webpack v3 (@microsoft/sp-build-web)', spo: 'Heft / Gulp v4 + Webpack v5', trap: 'Medium' },
     { dim: 'Local Workbench', spse: 'Available (https://localhost:4321/temp/workbench.html)', spo: 'Removed (Hosted Workbench only)', trap: 'Info' },
-    { dim: 'Hosted Workbench', spse: 'Available (https://<site>/_layouts/15/workbench.aspx)', spo: 'Available (/_layouts/15/workbench.aspx)', trap: 'Info' },
+    { dim: 'Hosted Workbench', spse: 'Available (e.g. https://spse-test.company.local/sites/it/_layouts/15/workbench.aspx)', spo: 'Available (/_layouts/15/workbench.aspx)', trap: 'Info' },
     { dim: 'Classic vs. Modern Support', spse: 'Web Parts: Classic & Modern | Extensions: Modern ONLY', spo: 'Primarily Modern sites & pages', trap: 'High' },
     { dim: 'Authentication & Data APIs', spse: 'On-prem Auth (NTLM/Kerberos/SAML/OIDC) + SPHttpClient + REST API v1', spo: 'Microsoft Entra ID + MSGraphClient + AadHttpClient', trap: 'High' },
     { dim: 'Legacy Add-ins Status', spse: 'Low-trust SharePoint Add-ins scheduled for disablement (Jan 2027) -> migrate to SPFx', spo: 'Retired', trap: 'Medium' }
@@ -162,11 +162,11 @@ window.ACADEMY_CONTENT = {
       depth: 0,
       name: 'SharePoint Farm',
       badge: 'Infrastructure',
-      adminTool: 'Central Administration & Get-SPFarm (PowerShell)',
+      adminTool: 'Central Administration & Get-SPFarm (Optional Server Admin Reference)',
       example: 'Company cluster: Web Front-End + App + SQL Servers',
       api: 'No browser REST endpoint — managed strictly by Farm Admins',
       spfx: 'SPFx NEVER runs C# code on farm servers, protecting IIS & SQL stability.',
-      farmCheck: '(Get-SPFarm).BuildVersion'
+      farmCheck: '(Optional Server Shell) (Get-SPFarm).BuildVersion'
     },
     {
       id: 'webapp',
@@ -174,10 +174,10 @@ window.ACADEMY_CONTENT = {
       name: 'Web Application',
       badge: 'IIS Website',
       adminTool: 'Central Admin -> Manage Web Applications / IIS Manager',
-      example: 'https://intranet.company.local',
+      example: 'https://spse-test.company.local',
       api: 'Hosts the Web Application App Catalog (central app store for all sites in this web app)',
       spfx: 'Controls authentication mode (Windows NTLM/Kerberos/SAML/OIDC).',
-      farmCheck: 'Get-SPWebApplication | Select Url, DisplayName'
+      farmCheck: '(Optional Server Shell) Get-SPWebApplication | Select Url, DisplayName'
     },
     {
       id: 'site',
@@ -185,10 +185,10 @@ window.ACADEMY_CONTENT = {
       name: 'Site Collection (SPSite)',
       badge: 'site',
       adminTool: 'Central Admin -> View All Site Collections / Site Settings',
-      example: 'https://intranet.company.local/sites/hr',
+      example: 'https://spse-test.company.local/sites/it',
       api: '/_api/site',
       spfx: 'this.context.pageContext.site (absoluteUrl, id) — also the boundary for Site Collection App Catalog!',
-      farmCheck: 'https://intranet.company.local/sites/hr/_api/site?$select=Url,Id'
+      farmCheck: 'https://spse-test.company.local/sites/it/_api/site?$select=Id,Url,ServerRelativeUrl'
     },
     {
       id: 'web',
@@ -196,10 +196,10 @@ window.ACADEMY_CONTENT = {
       name: 'Site / Subsite (SPWeb)',
       badge: 'web',
       adminTool: 'Site Contents & Site Settings',
-      example: 'https://intranet.company.local/sites/hr/onboarding',
+      example: 'https://spse-test.company.local/sites/it/helpdesk',
       api: '/_api/web',
       spfx: 'this.context.pageContext.web — 95% of your SPFx REST queries start with /_api/web!',
-      farmCheck: 'https://intranet.company.local/sites/hr/onboarding/_api/web?$select=Title,Url,WebTemplate'
+      farmCheck: 'https://spse-test.company.local/sites/it/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language'
     },
     {
       id: 'list',
@@ -210,7 +210,7 @@ window.ACADEMY_CONTENT = {
       example: "Lists: 'Announcements', 'IT Tickets' | Libraries: 'Policies'",
       api: "/_api/web/lists/getbytitle('Announcements')",
       spfx: 'SPFx Web Parts read/write items here using SPHttpClient (obeying user permissions).',
-      farmCheck: "/_api/web/lists?$select=Title,ItemCount&$filter=Hidden eq false"
+      farmCheck: 'https://spse-test.company.local/sites/it/_api/web/lists?$select=Title,ItemCount,BaseTemplate&$filter=Hidden eq false'
     },
     {
       id: 'item',
@@ -221,7 +221,7 @@ window.ACADEMY_CONTENT = {
       example: 'Row #42 (Title, Status) or Home.aspx hosting your SPFx Web Part',
       api: "/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title&$top=10",
       spfx: 'Rendered directly inside the page DOM (no iframe!), inheriting your SharePoint theme.',
-      farmCheck: "/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title,Created&$top=5"
+      farmCheck: "https://spse-test.company.local/sites/it/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title,Created&$orderby=Created desc&$top=10"
     }
   ],
 
@@ -311,14 +311,19 @@ window.ACADEMY_CONTENT = {
       `,
       farmChecks: [
         {
-          label: 'Browser Address Bar (Read-Only) — Inspect any site\'s Web Title, URL & Template',
-          cmd: 'https://<your-spse-site>/_api/web?$select=Title,Url,WebTemplate,ServerRelativeUrl',
-          why: 'Confirms the exact Web URL and site template without opening Central Admin or changing anything.'
+          label: 'REST API (Read-Only GET) — Inspect Web Title, Exact URL & Site Template',
+          cmd: 'https://spse-test.company.local/sites/it/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language',
+          why: 'Works on both Classic and Modern SPSE sites! Confirms the exact Web URL, title, and template without opening Central Admin.'
         },
         {
-          label: 'Browser F12 Console (Read-Only) — Instant Site vs. Web Check on any open SharePoint page',
-          cmd: '({ web: _spPageContextInfo.webAbsoluteUrl, site: _spPageContextInfo.siteAbsoluteUrl, isSiteAdmin: _spPageContextInfo.isSiteAdmin })',
-          why: 'Shows the exact Site Collection URL, current Web URL, and whether your account is a Site Collection Admin.'
+          label: 'REST API (Read-Only GET) — Compare Parent Site Collection URL (`site`)',
+          cmd: 'https://spse-test.company.local/sites/it/_api/site?$select=Id,Url,ServerRelativeUrl',
+          why: 'Returns the Site Collection root URL and GUID so you can clearly distinguish site vs. web.'
+        },
+        {
+          label: 'REST API (Read-Only GET) — Check Logged-In User & Site Admin Status',
+          cmd: 'https://spse-test.company.local/sites/it/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin',
+          why: 'Replaces legacy _spPageContextInfo (which is unavailable on Modern SPSE pages) using pure SharePoint REST API!'
         }
       ],
       quizzes: [
@@ -348,15 +353,15 @@ window.ACADEMY_CONTENT = {
         },
         {
           id: 'c1_q3',
-          question: '3. You open a colleague\'s SPSE page in Edge and want to check the exact webAbsoluteUrl, siteAbsoluteUrl, and whether you are a Site Admin — safely and read-only. What works on ANY farm?',
+          question: '3. You want to inspect the exact Web URL, parent Site Collection URL, and your Site Admin status on ANY Classic or Modern SPSE site — safely and read-only. What works reliably on SPSE?',
           options: [
             'Run IISRESET on the Web Front-End server.',
-            'Upload a test .sppkg package to Central Admin.',
-            'Press F12 -> Console and inspect _spPageContextInfo (or open /_api/web in the address bar).',
+            'Rely on legacy `_spPageContextInfo` in the browser console on Modern pages.',
+            'Open the read-only SharePoint REST API URLs (`/_api/web`, `/_api/site`, and `/_api/web/currentuser`) using the full site URL in your browser.',
             'Edit web.config on the SharePoint server.'
           ],
           correctIndex: 2,
-          explanation: 'Inspecting _spPageContextInfo in F12 Console or opening /_api/web in your browser is 100% read-only and works on any SharePoint page you can view.'
+          explanation: 'Legacy `_spPageContextInfo` is not reliably available on Modern SPSE pages. SharePoint REST API v1 (`/_api/web`, `/_api/site`, `/_api/web/currentuser`) works cleanly across both Classic and Modern SPSE sites!'
         }
       ]
     },
@@ -393,14 +398,14 @@ window.ACADEMY_CONTENT = {
       `,
       farmChecks: [
         {
-          label: 'Visual / UI Check on Any Farm — Classic vs. Modern List',
-          cmd: 'Modern List = clean command bar ("+ New", "Edit in grid view"). Classic List = top ribbon tabs ("Browse | Items | List").',
-          why: 'Never promise an SPFx Field Customizer or Command Set before checking whether the list uses Modern or Classic view!'
+          label: 'REST API (Read-Only GET) — Check Site Template (`WebTemplate` + `Configuration`)',
+          cmd: 'https://spse-test.company.local/sites/it/_api/web?$select=Title,Url,WebTemplate,Configuration',
+          why: 'Identifies site type cleanly via REST: `STS` + `3` = Modern Team Site, `SITEPAGEPUBLISHING` + `0` = Modern Communication Site, `STS` + `0` = Classic Team Site, `CMSPUBLISHING` = Classic Publishing.'
         },
         {
-          label: 'Browser F12 Console (Read-Only) — Check if current page is Modern or Classic',
-          cmd: '({ hasModernCanvas: !!document.querySelector(".CanvasZone, [data-sp-feature-tag]"), listExperience: _spPageContextInfo.listBaseTemplate })',
-          why: 'Quickly verifies if the SharePoint Modern SPFx page host is active on the page.'
+          label: 'Visual UI Check on Any Farm — Confirm Modern vs. Classic List Experience',
+          cmd: 'Modern List = clean command bar ("+ New", "Edit in grid view"). Classic List = top ribbon tabs ("Browse | Items | List").',
+          why: 'Never promise an SPFx Field Customizer or Command Set before confirming the target list runs in Modern experience!'
         }
       ],
       quizzes: [
@@ -474,14 +479,14 @@ window.ACADEMY_CONTENT = {
       `,
       farmChecks: [
         {
-          label: 'Browser Address Bar (Read-Only) — Check Farm SharePoint Build Number',
-          cmd: 'https://<your-spse-farm>/_vti_pvt/service.cnf',
-          why: 'Shows vti_extenderversion (16.0.14326+ confirms SharePoint Server Subscription Edition; higher builds show Feature Updates like 23H1–26H1).'
+          label: 'REST API (Read-Only GET) — Confirm Site REST Endpoint & Metadata Respond Cleanly',
+          cmd: 'https://spse-test.company.local/sites/it/_api/web?$select=Id,Title,Url,WebTemplate,Configuration',
+          why: 'Verifies SharePoint REST API v1 is reachable with your current browser authentication — zero server changes!'
         },
         {
-          label: 'SharePoint Management Shell (Read-Only) — Official Farm Build Check',
+          label: 'Optional Server Admin Reference (SharePoint Management Shell — Read-Only)',
           cmd: '(Get-SPFarm).BuildVersion',
-          why: 'Read-only PowerShell command to verify exact patch & Feature Update level on any SPSE farm.'
+          why: 'When you have SharePoint server access, this read-only PowerShell command reports the exact SPSE build & Feature Update level (16.0.14326+ = SPSE).'
         }
       ],
       quizzes: [
@@ -542,7 +547,7 @@ window.ACADEMY_CONTENT = {
             </tr>
             <tr>
               <td><strong>2. Hosted Workbench</strong></td>
-              <td><code>gulp serve --nobrowser</code> -> <code>https://&lt;site&gt;/_layouts/15/workbench.aspx</code></td>
+              <td><code>gulp serve --nobrowser</code> -> <code>https://spse-test.company.local/sites/it/_layouts/15/workbench.aspx</code></td>
               <td><span class="pill pill-green">Zero Server Changes*</span></td>
               <td>Preview against REAL SharePoint lists, real permissions, and real themes strictly inside YOUR browser tab!</td>
             </tr>
@@ -563,14 +568,14 @@ window.ACADEMY_CONTENT = {
       `,
       farmChecks: [
         {
-          label: 'Browser Address Bar (Read-Only) — Verify Hosted Workbench Exists on Any SPSE Site',
-          cmd: 'https://<your-spse-site>/_layouts/15/workbench.aspx',
+          label: 'Browser Address Bar (Read-Only) — Verify Hosted Workbench Exists on Your SPSE Site',
+          cmd: 'https://spse-test.company.local/sites/it/_layouts/15/workbench.aspx',
           why: 'Opens SharePoint\'s built-in blank SPFx test canvas in your browser only — makes zero modifications to the server.'
         },
         {
-          label: 'SharePoint Management Shell (Read-Only) — Check Site Collection App Catalogs',
+          label: 'Optional Server Admin Reference (SharePoint Management Shell — Read-Only)',
           cmd: 'Get-SPSiteCollectionAppCatalog',
-          why: 'Lists which Site Collections currently have isolated Site Collection App Catalogs enabled (100% read-only).'
+          why: 'When working on the SharePoint server, lists which Site Collections have isolated Site Collection App Catalogs enabled (100% read-only).'
         }
       ],
       quizzes: [
@@ -641,9 +646,9 @@ window.ACADEMY_CONTENT = {
           why: 'Lets any SharePoint Admin inspect version numbers, included JS bundles, and external URLs BEFORE approving App Catalog upload.'
         },
         {
-          label: 'SharePoint Management Shell (Read-Only) — List Installed Apps on a Specific Site',
-          cmd: 'Get-SPAppInstance -Web "https://<your-spse-site>" | Select Title, Status, Id',
-          why: 'Shows every installed app/SPFx package on that site without modifying anything.'
+          label: 'Optional Server Admin Reference (SharePoint Management Shell — Read-Only)',
+          cmd: 'Get-SPAppInstance -Web "https://spse-test.company.local/sites/it" | Select Title, Status, Id',
+          why: 'When working on the SharePoint server, lists installed apps/SPFx packages on that specific site without modifying anything.'
         }
       ],
       quizzes: [
@@ -693,21 +698,23 @@ window.ACADEMY_CONTENT = {
       purpose: 'Because SPSE has no Microsoft Graph, SharePoint REST API v1 is how SPFx reads and writes lists, libraries, and user info — and it doubles as an incredible read-only inspection superpower you can run directly in your browser on ANY farm!',
       analogy: 'Think of a SharePoint REST API URL like a read-only database query written inside a web address. Instead of returning a human web page with menus and logos, `/_api/...` returns clean structured data (XML/JSON) — while STILL obeying 100% of SharePoint permissions!',
       bodyHtml: `
-        <p>Try pasting any of these <strong>100% read-only GET</strong> URLs into Edge/Chrome while logged into your SPSE test site:</p>
+        <p>Use the <strong>full site URL</strong> followed by <code>/_api/...</code> — never copy angle-bracket placeholders into your browser! Below are validated <strong>100% read-only GET</strong> examples (replace <code>https://spse-test.company.local/sites/it</code> with your site URL, or set your URL once in the <strong>🔍 Farm Field Kit</strong> tab to auto-fill every box):</p>
         <table class="data-table">
-          <thead><tr><th>What You Want to Check</th><th>Read-Only SharePoint REST API v1 URL</th></tr></thead>
+          <thead><tr><th>What You Want to Check</th><th>Validated Read-Only SharePoint REST API v1 Full URL</th></tr></thead>
           <tbody>
-            <tr><td>Current Site (Web) metadata</td><td><code>&lt;webUrl&gt;/_api/web?$select=Title,Url,WebTemplate</code></td></tr>
-            <tr><td>Logged-in user &amp; Site Admin flag</td><td><code>&lt;webUrl&gt;/_api/web/currentuser?$select=Title,LoginName,Email,IsSiteAdmin</code></td></tr>
-            <tr><td>All visible Lists &amp; Item Counts</td><td><code>&lt;webUrl&gt;/_api/web/lists?$select=Title,ItemCount&amp;$filter=Hidden eq false</code></td></tr>
-            <tr><td>Newest 10 items from a List</td><td><code>&lt;webUrl&gt;/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title,Created&amp;$orderby=Created desc&amp;$top=10</code></td></tr>
+            <tr><td>Current Site (Web) &amp; Template</td><td><code>https://spse-test.company.local/sites/it/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language</code></td></tr>
+            <tr><td>Parent Site Collection (<code>site</code>)</td><td><code>https://spse-test.company.local/sites/it/_api/site?$select=Id,Url,ServerRelativeUrl</code></td></tr>
+            <tr><td>Logged-in user &amp; Site Admin flag</td><td><code>https://spse-test.company.local/sites/it/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin</code></td></tr>
+            <tr><td>All visible Lists &amp; Item Counts</td><td><code>https://spse-test.company.local/sites/it/_api/web/lists?$select=Title,ItemCount,BaseTemplate&amp;$filter=Hidden eq false</code></td></tr>
+            <tr><td>Newest 10 items from a List</td><td><code>https://spse-test.company.local/sites/it/_api/web/lists/getbytitle('Announcements')/items?$select=Id,Title,Created&amp;$orderby=Created desc&amp;$top=10</code></td></tr>
           </tbody>
         </table>
-        <h3>3 Golden REST Rules Every SPSE Expert Follows</h3>
+        <h3>4 Golden REST Rules Every SPSE Expert Follows</h3>
         <ul>
           <li><strong>Rule 1 — Always use <code>$select</code> and <code>$top</code>:</strong> Querying <code>/items</code> without them pulls 50+ hidden system columns and excessive rows, slowing down the user's browser AND hammering your farm's SQL Server!</li>
           <li><strong>Rule 2 — Escape Spaces &amp; Apostrophes:</strong> Spaces become <code>%20</code> (<code>IT Tickets</code> -> <code>IT%20Tickets</code>) and apostrophes inside OData single quotes must be doubled (<code>CEO's Corner</code> -> <code>CEO''s%20Corner</code>).</li>
-          <li><strong>Rule 3 — Zero Privilege Elevation:</strong> REST calls from SPFx run as the logged-in user. If an employee lacks Read permission on an <code>HR Salary</code> list, SharePoint enforces security and returns <code>403 Access Denied</code>!</li>
+          <li><strong>Rule 3 — Use Internal Column Names in <code>$filter</code>:</strong> Always filter by the SharePoint column's <strong>Internal Name</strong> (not Display Name), and ensure columns filtered on lists &gt; 5,000 items are indexed.</li>
+          <li><strong>Rule 4 — Zero Privilege Elevation:</strong> REST calls from SPFx run as the logged-in user. If an employee lacks Read permission on an <code>HR Salary</code> list, SharePoint enforces security and returns <code>403 Access Denied</code>!</li>
         </ul>
       `,
       exampleHtml: `
@@ -715,18 +722,18 @@ window.ACADEMY_CONTENT = {
           <div class="example-box-head">Real-World Example: Filtering an "IT Tickets" List</div>
           <p style="margin:0 0 6px">Goal: Fetch only <code>Id</code> and <code>Title</code> of up to <code>10</code> tickets whose <code>Status</code> equals <code>In Progress</code>:</p>
           <pre class="code-block"><code>https://spse-test.company.local/sites/it/_api/web/lists/getbytitle('IT%20Tickets')/items?$select=Id,Title&amp;$filter=Status eq 'In%20Progress'&amp;$top=10</code></pre>
-          <p style="margin:0; font-size:13px; color:var(--text-secondary)"><strong>Tip:</strong> Try building custom read-only URLs for your own company farm right now in the <strong>🔍 Farm Field Kit</strong> tab above!</p>
+          <p style="margin:0; font-size:13px; color:var(--text-secondary)"><strong>Why REST beats <code>_spPageContextInfo</code>:</strong> Legacy global variables like <code>_spPageContextInfo</code> are missing on Modern SPSE pages, whereas SharePoint REST API v1 works consistently on both Classic and Modern SPSE sites (returning XML in the browser bar, or clean JSON when SPFx calls it with <code>Accept: application/json;odata=nometadata</code>).</p>
         </div>
       `,
       farmChecks: [
         {
-          label: 'Browser Address Bar (Read-Only) — Audit Every Visible List & Item Count (Spot 5k Threshold Lists!)',
-          cmd: 'https://<your-spse-site>/_api/web/lists?$select=Title,ItemCount&$filter=Hidden eq false',
-          why: 'Instantly shows every visible list and how close any list is to the 5,000-item List View Threshold!'
+          label: 'REST API (Read-Only GET) — Audit Every Visible List & Item Count (Spot 5k Threshold Lists!)',
+          cmd: 'https://spse-test.company.local/sites/it/_api/web/lists?$select=Title,ItemCount,BaseTemplate&$filter=Hidden eq false',
+          why: 'Instantly shows every visible list, BaseTemplate, and how close any list is to the 5,000-item List View Threshold!'
         },
         {
-          label: 'Browser Address Bar (Read-Only) — Verify Your Exact Login Name & Admin Status',
-          cmd: 'https://<your-spse-site>/_api/web/currentuser?$select=Title,LoginName,Email,IsSiteAdmin',
+          label: 'REST API (Read-Only GET) — Verify Your Exact Login Name & Admin Status',
+          cmd: 'https://spse-test.company.local/sites/it/_api/web/currentuser?$select=Id,Title,LoginName,Email,IsSiteAdmin',
           why: 'Confirms which claims identity (Windows/ADFS/OIDC) SPSE sees for your current browser session.'
         }
       ],
@@ -1006,7 +1013,7 @@ window.ACADEMY_CONTENT = {
             'https://portal.corp.local/sites/finance/temp/workbench.html'
           ],
           correctIndex: 1,
-          explanation: 'Every modern-capable SPSE site has Hosted Workbench built in at <webUrl>/_layouts/15/workbench.aspx! (temp/workbench.html is the Local Workbench on localhost:4321.)'
+          explanation: 'Every modern-capable SPSE site has Hosted Workbench built in at `/_layouts/15/workbench.aspx` appended to the full site URL (e.g. `https://portal.corp.local/sites/finance/_layouts/15/workbench.aspx`)! (`temp/workbench.html` is the Local Workbench on localhost:4321.)'
         },
         {
           id: 'L1C_2',
@@ -1071,17 +1078,17 @@ window.ACADEMY_CONTENT = {
         {
           id: 'L1C_6',
           points: 5,
-          title: 'Farm Check 6: Confirming SPSE Build Number Without PowerShell',
-          scenario: 'You do not have RDP access to the SharePoint server yet, only browser access to the site. You want to confirm the farm\'s exact SharePoint build number.',
-          question: 'Which read-only URL reveals the farm\'s build version right in your browser?',
+          title: 'Farm Check 6: Identifying a Site\'s Template & Classic/Modern Type via Pure REST API',
+          scenario: 'On a Modern SPSE page, typing `_spPageContextInfo` in the browser console fails because that legacy global is unavailable. You want to safely inspect the site\'s exact URL, `WebTemplate`, and `Configuration` (e.g., `STS#3` Modern Team vs. `STS#0` Classic Team) at `https://portal.corp.local/sites/ops`.',
+          question: 'Which validated read-only SharePoint REST API v1 URL gives you that cleanly?',
           options: [
-            'https://portal.corp.local/_vti_pvt/service.cnf',
-            'https://portal.corp.local/_api/web/serverbuild',
-            'https://portal.corp.local/package.json',
-            'https://portal.corp.local/_layouts/15/get-spfarm.aspx'
+            'https://portal.corp.local/sites/ops/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language',
+            'https://portal.corp.local/sites/ops/_api/pagecontextinfo',
+            'https://portal.corp.local/sites/ops/package.json',
+            'https://portal.corp.local/sites/ops/_layouts/15/template.json'
           ],
           correctIndex: 0,
-          explanation: '/_vti_pvt/service.cnf displays vti_extenderversion (e.g., 16.0.17xxx for SPSE Feature Updates) — 100% read-only from any browser!'
+          explanation: 'Using `/_api/web?$select=Id,Title,Url,ServerRelativeUrl,WebTemplate,Configuration,Language` works reliably on both Classic and Modern SPSE sites without relying on deprecated `_spPageContextInfo`!'
         },
         {
           id: 'L1C_7',
@@ -1224,15 +1231,15 @@ window.ACADEMY_CONTENT = {
     {
       id: 'E10',
       points: 6,
-      question: '10. What is the safest way for a SharePoint Admin to check what is inside a vendor\'s `.sppkg` file AND verify a farm\'s build number without changing anything?',
+      question: '10. What is the safest way for a SharePoint Admin to audit a vendor\'s `.sppkg` file AND inspect a target SPSE site\'s template, user identity, and lists without changing anything?',
       options: [
         'Upload the .sppkg to Central Admin and restart IIS.',
-        'Rename a local copy of `.sppkg` to `.zip` to audit its manifest/assets offline, and check farm build via `/_vti_pvt/service.cnf` or read-only `(Get-SPFarm).BuildVersion`.',
-        'Install the .sppkg on the root site collection and inspect the homepage.',
+        'Rename a local copy of `.sppkg` to `.zip` to audit its manifest/assets offline, and inspect the target site via read-only SharePoint REST API v1 (`/_api/web`, `/_api/web/currentuser`, `/_api/web/lists`).',
+        'Install the .sppkg on the root site collection and inspect `_spPageContextInfo` in the console.',
         'Edit web.config to enable verbose SPFx logging.'
       ],
       correctIndex: 1,
-      explanation: 'Both checks are 100% read-only and leave zero footprint on the farm.'
+      explanation: 'Offline `.sppkg` -> `.zip` auditing and read-only SharePoint REST API v1 `GET` URLs work reliably across SPSE with zero footprint on the farm.'
     }
   ],
 
@@ -1241,8 +1248,8 @@ window.ACADEMY_CONTENT = {
       key: 's1',
       num: 'S1',
       pts: 10,
-      title: 'New Farm First-Day Audit (Read-Only)',
-      prompt: 'You are assigned to a brand-new SPSE test site at `https://spse-qa.corp.local/sites/ops`. List **3 specific read-only checks** (browser URLs, F12 console, or read-only PowerShell) you would run without changing anything to check: (1) farm build version, (2) whether Hosted Workbench is available, and (3) what visible lists and item counts exist on that site.'
+      title: 'New Farm First-Day Audit (Read-Only REST API)',
+      prompt: 'You are assigned to a brand-new SPSE test site at `https://spse-qa.corp.local/sites/ops`. Write **3 exact full read-only SharePoint REST API v1 URLs** (no placeholders, no `_spPageContextInfo`) you would open in your browser to check: (1) Web title, URL & Classic/Modern template (`WebTemplate`/`Configuration`), (2) your authenticated identity & `IsSiteAdmin` flag, and (3) all visible lists & their `ItemCount` (plus note the Hosted Workbench URL).'
     },
     {
       key: 's2',
@@ -1274,5 +1281,34 @@ window.ACADEMY_CONTENT = {
     { id: 'chk4', text: 'Verified 4-part SharePoint version number (e.g., `1.0.0.0`) in `AppManifest.xml` / `package-solution.json`.' },
     { id: 'chk5', text: 'Verified asset hosting: `ClientSideAssets/` is bundled inside the `.sppkg` OR `cdnBasePath` points to an approved internal IIS/SharePoint URL (never `<!-- PATH TO CDN -->`).' },
     { id: 'chk6', text: 'Verified `skipFeatureDeployment` and App Catalog target scope (Site Collection App Catalog for department-only apps vs. Web App App Catalog for global apps).' }
+  ],
+
+  changelog: [
+    {
+      version: 'v2.1',
+      date: '2026-11-27',
+      status: 'Current Release on main',
+      badgeClass: 'pill-green',
+      reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
+      highlights: [
+        'Validated Pure SharePoint REST API v1 (`GET`) Only: Removed deprecated `_spPageContextInfo`, `.CanvasZone` checks, and `/_vti_pvt/service.cnf` across all Lessons, Farm Field Kit, Lab 1C, and Mastery Exam.',
+        'Zero-Placeholder Full URLs + Live Auto-Fill: Eliminated `<webUrl>` / `<your-spse-site>` placeholders everywhere. Setting your SPSE site URL once in **Farm Field Kit** automatically updates every Lesson chapter\'s farm checks locally.',
+        'Optional Server Admin Reference: Tucked read-only `Get-SP*` SharePoint Management Shell commands into a collapsible drawer inside Farm Field Kit so all primary checks stay 100% browser REST API.',
+        'Dedicated Changes Section & Governance: Added this Changelog section + `View Changes` quick button, isolated ongoing updates to the `dev` branch, added attribution/in-development tags, and hardened `.gitignore` to never upload `.env` or secret files.'
+      ]
+    },
+    {
+      version: 'v2.0',
+      date: '2026-11-26',
+      status: 'Released on main',
+      badgeClass: 'pill-green',
+      reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
+      highlights: [
+        'Admin-First Lesson Redesign: Rewrote Module 1 specifically for SharePoint Admins new to SPFx with Purpose cards, Admin Analogies, Real-World Examples, Interactive Hierarchy & File Tree Explorers, and 3 Review Questions in every chapter (18 checks total).',
+        '100% Multiple-Choice Hands-On Lab: 20 practical scenario challenges across Architecture Triage (1A), Config & `.sppkg` Audit (1B), and Farm Checks & REST Lab (1C) with instant auto-grading and explanations.',
+        'Portable Farm Field Kit & Offline `.sppkg` Audit Checklist: Live read-only URL builder with OData escaping plus a 6-step `.sppkg` -> `.zip` pre-upload audit checklist.',
+        'Dual-Mode GitHub Pages Architecture: Automatic browser `localStorage` persistence on GitHub Pages + local Node.js workspace sync + 1-click Download Report (`.md`).'
+      ]
+    }
   ]
 };
