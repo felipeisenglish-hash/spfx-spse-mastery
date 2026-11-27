@@ -486,7 +486,7 @@
               return `
               <button class="toc-btn ${c.id === ch.id ? 'active' : ''} ${done ? 'done' : ''}" data-chapter="${c.id}">
                 <span class="toc-check">${done ? '✓' : ''}</span>
-                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${esc(c.num)}. ${esc(c.title)}</span>
+                <span style="min-width:0; flex:1">${esc(c.num)}. ${esc(c.title)}</span>
                 <span class="toc-qcount">${qDone}/${c.quizzes.length}</span>
               </button>`;
             })

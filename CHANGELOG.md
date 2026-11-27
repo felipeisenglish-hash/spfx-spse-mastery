@@ -5,6 +5,16 @@ Content is **AI-generated and reviewed by Felipe Coutinho Ferrezin**, developed 
 
 ---
 
+## [v2.2 — dev] - 2026-11-27 *(In Development — Pending Validation for Promotion to `main`)*
+
+### Changed (Responsive UX & Wide-Monitor Readability)
+- **Adaptive Monitor Layout:** Removed the fixed `1160px` centered cap so the workspace scales fluidly across laptop (`1280px`), Full HD (`1920px`), and ultrawide monitors without large empty side margins.
+- **Left-Docked Chapters Menu:** Aligned the Chapters rail flush left next to the sidebar (`clamp(248px, 18vw, 310px)`) and enabled full readable chapter titles instead of ellipsized truncation.
+- **Readable Table Columns (e.g., Chapter 4 `PURPOSE`):** Enabled clean URL wrapping inside table `<code>` elements and gave 4-column lesson description columns generous width (`min-width: 280px; width: 34%`) so text never squeezes into narrow 2-word lines.
+- **Responsive Multi-Column Grids:** Upgraded Farm Field Kit and Roadmap card grids to `auto-fit` cleanly on wide displays.
+
+---
+
 ## [v2.1] - 2026-11-27 *(Released on `main`)*
 
 ### Changed & Fixed (Validated on Real SPSE Farm)

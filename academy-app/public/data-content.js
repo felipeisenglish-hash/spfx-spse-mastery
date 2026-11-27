@@ -1285,6 +1285,19 @@ window.ACADEMY_CONTENT = {
 
   changelog: [
     {
+      version: 'v2.2 (dev)',
+      date: '2026-11-27',
+      status: 'In Development · Pending Main Promotion',
+      badgeClass: 'pill-amber',
+      reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
+      highlights: [
+        'Wide-Monitor Adaptive Layout: Removed the cramped `1160px` centered cap so the workspace adapts smoothly to standard laptops, Full HD (`1920px`), and ultrawide monitors with zero wasted left margin.',
+        'Left-Aligned Full-Title Chapters Menu: Positioned the **Chapters** navigation rail flush to the left beside the sidebar with adaptive width (`248px–310px`) and full readable chapter titles (no more cut-off titles).',
+        'Improved Table Column Readability: Wrapped long URL code pills cleanly inside tables and expanded wide-table `PURPOSE` columns (`min-width: 280px`, `34%` share) so descriptions read smoothly across wide lines instead of narrow vertical strips.',
+        'Adaptive Multi-Column Grids: Upgraded Farm Field Kit and Roadmap grids to auto-adapt cleanly (`auto-fit`) to wider screens.'
+      ]
+    },
+    {
       version: 'v2.1',
       date: '2026-11-27',
       status: 'Current Release on main',
