@@ -20,11 +20,27 @@ Designed specifically for **SharePoint Administrators and beginners entering SPF
 
 - **Admin-First Interactive Lessons:** Connects every SPFx concept to SharePoint Admin fundamentals (Farm -> Web App -> Site Collection `site` -> Site `web` -> Lists, Classic vs. Modern, `.wsp` vs. `.sppkg`, App Catalogs) with **3 review questions at the end of every chapter** (18 checks in Module 1).
 - **100% Multiple-Choice Hands-On Lab (Module 1):** 20 real-world scenario challenges across Architecture Triage, `.sppkg` / Manifest Auditing, and Live-Farm REST Checks with instant scoring & explanations.
-- **Portable Farm Field Kit (100% Read-Only):** Enter *any* SPSE site URL and list name to generate ready-to-copy read-only browser REST URLs, F12 console inspectors, `Get-SP*` PowerShell audit commands, and an offline `.sppkg` -> `.zip` vendor audit checklist.
+- **Portable Farm Field Kit (100% Read-Only REST API):** Enter *any* SPSE site URL and list name to generate ready-to-copy **full** read-only SharePoint REST API v1 `GET` URLs (which also auto-fill every Lesson chapter's farm checks locally!), an offline `.sppkg` -> `.zip` vendor audit checklist, and an optional read-only `Get-SP*` server admin reference.
+- **Dedicated Changelog / What's New Tracking:** Every version update is documented in [`CHANGELOG.md`](./CHANGELOG.md) and inside the web app's **View Changes** modal & **Roadmap** tab.
 - **Strict Mastery Gate (>= 80%):** Unlock each next module in the 10-module roadmap by passing the Hands-On Lab (>= 80%) and Mastery Gate Exam (>= 80%).
 - **Dual-Mode Architecture:**
   - **GitHub Pages (Static Web):** Runs straight in any browser with automatic `localStorage` persistence and 1-click Markdown submission export.
   - **Local Node.js Mode:** Zero npm dependencies — syncs directly to your local Markdown workspace files.
+
+---
+
+## Changelog & Recent Updates
+
+> Full history in [`CHANGELOG.md`](./CHANGELOG.md).
+
+### `v2.1` (`dev` branch — Pending Validation for `main`)
+- **Validated Pure SharePoint REST API v1 (`GET`) Only:** Removed deprecated `_spPageContextInfo`, `.CanvasZone` checks, and `/_vti_pvt/service.cnf` across all Lessons, Farm Field Kit, Lab 1C, and Mastery Test.
+- **Full URLs Everywhere + Live Auto-Fill:** Eliminated `<webUrl>` / `<your-spse-site>` placeholders; entering your SPSE site URL once in **Farm Field Kit** auto-fills every Lesson chapter's farm checks locally.
+- **Optional Server Admin Drawer:** Tucked read-only `Get-SP*` PowerShell commands into a collapsible optional drawer inside Farm Field Kit.
+- **Governance & Transparency:** Added `dev` branch workflow, `AI-Generated · Reviewed by Felipe Coutinho Ferrezin` + `In Development` tags, hardened `.gitignore` against `.env`/secrets, and added this dedicated Changelog section.
+
+### `v2.0` (`main` branch — Initial GitHub Release)
+- Admin-first Module 1 curriculum (6 chapters, 18 review checks), 20-question Multiple-Choice Hands-On Lab, Portable Farm Field Kit, Mastery Gate Exam, and GitHub Pages dual-mode hosting.
 
 ---
 
@@ -84,6 +100,6 @@ This repository includes [`.github/workflows/deploy-pages.yml`](./.github/workfl
 
 ## Zero-Change Farm Safety Principles
 
-1. Every URL and PowerShell command in the **Farm Field Kit** is strictly **read-only (`GET` / `Get-SP*`)**.
+1. Every browser check in the **Farm Field Kit** and Lesson chapters uses validated **read-only SharePoint REST API v1 (`GET`)** full URLs (with optional read-only `Get-SP*` server commands tucked separately).
 2. Inspect `.sppkg` files offline (rename `.sppkg` -> `.zip`) before approving App Catalog uploads.
 3. Hosted Workbench (`/_layouts/15/workbench.aspx`) streams local code strictly inside your own browser tab with zero server footprint.
