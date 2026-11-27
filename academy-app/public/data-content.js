@@ -1285,10 +1285,10 @@ window.ACADEMY_CONTENT = {
 
   changelog: [
     {
-      version: 'v2.1 (dev)',
+      version: 'v2.1',
       date: '2026-11-27',
-      status: 'In Development · Pending Main Promotion',
-      badgeClass: 'pill-amber',
+      status: 'Current Release on main',
+      badgeClass: 'pill-green',
       reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
       highlights: [
         'Validated Pure SharePoint REST API v1 (`GET`) Only: Removed deprecated `_spPageContextInfo`, `.CanvasZone` checks, and `/_vti_pvt/service.cnf` across all Lessons, Farm Field Kit, Lab 1C, and Mastery Exam.',

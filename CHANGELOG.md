@@ -5,7 +5,7 @@ Content is **AI-generated and reviewed by Felipe Coutinho Ferrezin**, developed 
 
 ---
 
-## [v2.1 — dev] - 2026-11-27 *(Pending Validation for Promotion to `main`)*
+## [v2.1] - 2026-11-27 *(Released on `main`)*
 
 ### Changed & Fixed (Validated on Real SPSE Farm)
 - **Replaced Deprecated `_spPageContextInfo` with Pure SharePoint REST API v1 (`GET`):** Removed all `_spPageContextInfo` console snippets and brittle `.CanvasZone` DOM checks (which fail on Modern SPSE pages) across all 6 Lesson chapters, Farm Field Kit, Lab 1C, Mastery Exam, and Markdown docs.

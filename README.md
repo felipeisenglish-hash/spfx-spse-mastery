@@ -33,7 +33,7 @@ Designed specifically for **SharePoint Administrators and beginners entering SPF
 
 > Full history in [`CHANGELOG.md`](./CHANGELOG.md).
 
-### `v2.1` (`dev` branch — Pending Validation for `main`)
+### `v2.1` (Current Release on `main`)
 - **Validated Pure SharePoint REST API v1 (`GET`) Only:** Removed deprecated `_spPageContextInfo`, `.CanvasZone` checks, and `/_vti_pvt/service.cnf` across all Lessons, Farm Field Kit, Lab 1C, and Mastery Test.
 - **Full URLs Everywhere + Live Auto-Fill:** Eliminated `<webUrl>` / `<your-spse-site>` placeholders; entering your SPSE site URL once in **Farm Field Kit** auto-fills every Lesson chapter's farm checks locally.
 - **Optional Server Admin Drawer:** Tucked read-only `Get-SP*` PowerShell commands into a collapsible optional drawer inside Farm Field Kit.
