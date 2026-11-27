@@ -1,12 +1,12 @@
 {
   "name": "spfx-spse-mastery",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Zero-to-Expert interactive training academy for SharePoint Framework (SPFx v1.4.1/v1.5) on SharePoint Server Subscription Edition (SPSE), designed for SharePoint Admins.",
   "private": false,
   "type": "module",
   "scripts": {
     "start": "node academy-app/server.mjs",
-    "check": "node --check academy-app/server.mjs && node --check academy-app/public/data-content.js && node --check academy-app/public/app.js"
+    "check": "node --check academy-app/server.mjs && node --check academy-app/public/data-content.js && node --check academy-app/public/module-02-content.js && node --check academy-app/public/app.js"
   },
   "engines": {
     "node": ">=18.0.0"

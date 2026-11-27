@@ -23,6 +23,8 @@ Before writing a single line of SPFx code, every SPSE expert internalizes how **
 
 ## The 10-Module Mastery Roadmap
 
+> **Simple Automatic Progression (>= 60%):** Complete each module with at least **60%** on Lesson Review Checks, Hands-On Lab MCQ, and Mastery Test Section A to unlock the next module automatically in the web app.
+
 ### Phase 1: Foundations (Runs Immediately on Your Local Machine)
 
 #### Module 1: SharePoint Server SE & SPFx Architecture Fundamentals *(UNLOCKED)*
@@ -35,7 +37,7 @@ Before writing a single line of SPFx code, every SPSE expert internalizes how **
 - Introduction to SharePoint REST API v1 URLs (`/_api/web/...`)
 - **Gate:** Architecture Audit + SPFx Config/Manifest Lab + REST URL Builder Code Lab + 10-Question Exam
 
-#### Module 2: Modern JavaScript & TypeScript Essentials for SPSE *(LOCKED)*
+#### Module 2: Modern JavaScript & TypeScript Essentials for SPSE *(UNLOCKED — Active)*
 - Core JS/ES6+: `const`/`let`, arrow functions, destructuring, spread, template literals, `map`/`filter`/`reduce`, ES Modules
 - TypeScript from scratch: types, interfaces, classes, access modifiers, generics (`Promise<T>`), enums, null-safety
 - **SPSE TS 2.4/3.x Constraints:** Avoiding modern syntax unsupported by legacy SPFx compilers (`?.`, `??`)

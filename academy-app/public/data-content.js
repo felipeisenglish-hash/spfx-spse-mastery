@@ -13,132 +13,244 @@ window.ACADEMY_CONTENT = {
         'The SPSE Version Ceiling (v1.4.1 / v1.5) & spotting SPO traps',
         'Zero-impact testing: Local Workbench & Hosted Workbench',
         'Auditing .sppkg & SPFx config files + Read-only REST checks on any farm'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Farm Field Kit',
+        icon: '🔍',
+        title: 'Module 01 · Portable SPSE Read-Only Farm Field Kit',
+        badge: '🛡️ 100% Read-Only REST API · Works On ANY SharePoint Server SE Farm',
+        subtitle: 'Generate validated full read-only SharePoint REST API v1 GET URLs, open Hosted Workbench, and run the 6-step offline .sppkg audit checklist.'
+      }
     },
     {
       id: 2,
       phase: 'Phase 1 · Foundations',
       title: 'Modern JS & TypeScript Essentials for SPSE',
       shortTitle: 'JS & TypeScript for SPSE',
-      status: 'LOCKED',
-      summary: 'Beginner-friendly JavaScript & TypeScript from zero, calibrated to SPSE compiler rules (TS 2.4/3.x safe patterns, interfaces, async/await).',
+      status: 'ACTIVE',
+      summary: 'Local VS Code + Node.js setup followed by beginner-friendly JavaScript & TypeScript from zero, calibrated to SPSE compiler rules (TS 2.4/3.x safe patterns, interfaces, async/await).',
       topics: [
+        'Local PC setup: VS Code, Node.js (LTS), Integrated Terminal & PowerShell policy tips',
         'JavaScript basics from scratch (variables, functions, arrays, JSON)',
         'TypeScript types & interfaces for SharePoint list items',
         'SPSE TS 2.4/3.x safe patterns (avoiding unsupported modern syntax)',
         'Promises, async/await & graceful HTTP error handling'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Dev Field Kit',
+        icon: '💻',
+        title: 'Module 02 · Local VS Code, Node.js & TypeScript Dev Field Kit',
+        badge: '💻 100% Local PC Sandbox · Zero SharePoint Server Impact',
+        subtitle: 'Step-by-step PC verification & install commands, PowerShell vs. cmd shell switcher, copy-paste starter .js & .ts practice files, and an interactive setup checklist.'
+      }
     },
     {
       id: 3,
       phase: 'Phase 1 · Foundations',
       title: 'SPSE Dev Environment, Toolchain & Scaffolding',
       shortTitle: 'Node v8 Toolchain & Setup',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Safely isolate Node.js v8.17.0 alongside Node v24 via nvm-windows or Docker, scaffold with Yeoman, and run gulp serve locally.',
       topics: [
         'Side-by-side Node v8.17.0 isolation (nvm-windows & Docker)',
         'Scaffolding SPFx v1.4.1 with @microsoft/generator-sharepoint',
         'Gulp build pipeline (serve, bundle, package-solution, trust-dev-cert)',
         'Safe read-only preview on SPSE Hosted Workbench'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Toolchain Kit',
+        icon: '⚙️',
+        title: 'Module 03 · SPSE Node v8.17.0 & Gulp Toolchain Field Kit',
+        badge: '⚙️ Isolated SPFx v1.4.1 Build Environment Guide',
+        subtitle: 'Planned Module 3 Field Kit instructions for safe Node v8.17.0 side-by-side setup, Yeoman scaffolding commands, and dev certificate checks.',
+        plannedItems: [
+          'nvm-windows & Docker Dev Container side-by-side Node v8.17.0 command generator',
+          'Exact @microsoft/generator-sharepoint v1.4.1 / Gulp v3 install & version pinning checks',
+          'gulp trust-dev-cert & corporate proxy troubleshooting playbook',
+          'Local Workbench & Hosted Workbench (--nobrowser) launch checklist'
+        ]
+      }
     },
     {
       id: 4,
       phase: 'Phase 2 · Core Web Parts',
       title: 'SPFx Web Parts: Lifecycle, Context, Property Pane & Styling',
       shortTitle: 'Web Parts & Property Pane',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Master BaseClientSideWebPart, pageContext, reactive vs. non-reactive Property Panes, CSS Modules, Theme Tokens, and Localization.',
       topics: [
         'BaseClientSideWebPart lifecycle (onInit, render, onDispose)',
         'Property Pane controls, validation & multi-page configuration',
         'SASS, CSS Modules (.module.scss) & SharePoint Theme Tokens',
         'Localization (loc/ strings) & Classic/Modern CSS isolation'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Web Part Kit',
+        icon: '🧩',
+        title: 'Module 04 · Web Part Context, Property Pane & Theme Token Field Kit',
+        badge: '🧩 Reusable SPSE Web Part Patterns & Theme Reference',
+        subtitle: 'Planned Module 4 Field Kit with pageContext snippet generators, Property Pane field templates, and SPSE Theme Token swatches.',
+        plannedItems: [
+          'Interactive Property Pane field & onGetErrorMessage validator snippet generator',
+          'SharePoint Theme Token reference ([theme:themePrimary, default:#0078d4])',
+          'Classic vs. Modern CSS Modules (.module.scss) isolation checklist'
+        ]
+      }
     },
     {
       id: 5,
       phase: 'Phase 2 · Core Web Parts',
       title: 'React (Class Components) & Office UI Fabric v5',
       shortTitle: 'React 15/16 & Fabric UI v5',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Build rich interactive UIs using SPSE-compatible React Class Components (no Hooks!) and Office UI Fabric React v5.',
       topics: [
         'React from zero: JSX/TSX, Props vs. State, setState & lifecycle',
         'Why React Hooks do not run natively on SPSE SPFx v1.4.1/v1.5',
         'Office UI Fabric v5: DetailsList, Panel, CommandBar, Dialog, MessageBar',
         'Clean component design & avoiding bundle bloat'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'React v5 Kit',
+        icon: '⚛️',
+        title: 'Module 05 · React Class Component & Office UI Fabric v5 Field Kit',
+        badge: '⚛️ SPSE-Compatible React 15.6 / 16.3 Starter Patterns',
+        subtitle: 'Planned Module 5 Field Kit with Class Component templates, deep-import Fabric v5 paths, and state-machine UI checklists.',
+        plannedItems: [
+          'React Class Component boilerplate generator (Props/State interfaces + arrow handlers)',
+          'Office UI Fabric React v5 deep-import cheat sheet (avoiding bundle bloat)',
+          'Loading / Empty / Error / Ready UI state checklist'
+        ]
+      }
     },
     {
       id: 6,
       phase: 'Phase 3 · Data & Extensions',
       title: 'SharePoint Data Access: SPHttpClient, REST API v1 & PnPjs',
       shortTitle: 'REST API, SPHttpClient & PnPjs',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Build dual-mode Service Layers (Mock + Live SPSE), OData $select/$expand/$filter, pagination, 5,000-item threshold defense & PnPjs.',
       topics: [
         'Service Layer Pattern switched via Environment.type',
         'SharePoint REST API v1: Lookups, Person fields, pagination, ETags',
         'Defending against the 5,000-item List View Threshold',
         'SPSE-compatible PnPjs setup, batching & caching'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Data API Kit',
+        icon: '📡',
+        title: 'Module 06 · SPHttpClient, OData & 5,000-Item Guard Field Kit',
+        badge: '📡 Dual-Mode Mock/Live SPSE Data Service Generator',
+        subtitle: 'Planned Module 6 Field Kit with OData $expand/$filter builders, Mock vs. SPSE Service Layer templates, and threshold safety audits.',
+        plannedItems: [
+          'Interactive OData $select / $expand (Lookup & Person) query builder',
+          'IDataService + MockDataService + SharePointDataService starter generator',
+          '5,000-Item List View Threshold & indexed-column safety checklist'
+        ]
+      }
     },
     {
       id: 7,
       phase: 'Phase 3 · Data & Extensions',
       title: 'SPFx Extensions on SharePoint Server SE',
       shortTitle: 'SPFx Extensions (Modern)',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Create Application Customizers, Field Customizers, and ListView Command Sets for Modern SPSE pages and debug safely via serve.json.',
       topics: [
         'Application Customizers (Top/Bottom banners & SPA navigation)',
         'Field Customizers (KPI badges & conditional formatting in Modern lists)',
         'ListView Command Sets & @microsoft/sp-dialog custom modals',
         'Zero-deployment debugging via serve.json query parameters'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Extensions Kit',
+        icon: '🔌',
+        title: 'Module 07 · SPFx Extensions serve.json Zero-Impact Debug Field Kit',
+        badge: '🔌 Modern-Only SPSE Extension Debug URL Generator',
+        subtitle: 'Planned Module 7 Field Kit to generate safe serve.json profiles for Application Customizers, Field Customizers, and Command Sets.',
+        plannedItems: [
+          'Live config/serve.json generator for Modern SPSE list & page URLs',
+          'Placeholder & disposal leak-prevention checklist for SPA navigation',
+          'Classic vs. Modern fallback decision matrix'
+        ]
+      }
     },
     {
       id: 8,
       phase: 'Phase 4 · Enterprise & Expert',
       title: 'Security, Auth & External APIs on SPSE',
       shortTitle: 'Security & External APIs',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Master SPFx browser security boundaries, XSS/CSP defense, SPPermission checks, HttpClient + IIS CORS, Windows Auth & Kerberos double-hop.',
       topics: [
         'Zero-elevation user security context & SPPermission UI gating',
         'XSS prevention & SPSE Content Security Policy (CSP)',
         'Calling external on-prem REST APIs (CORS, credentials: include)',
         'Kerberos double-hop & reverse-proxy integration architecture'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Security Kit',
+        icon: '🔐',
+        title: 'Module 08 · SPSE Security, CSP & On-Prem CORS Field Kit',
+        badge: '🔐 Enterprise Security Audit & IIS CORS Playbook',
+        subtitle: 'Planned Module 8 Field Kit with XSS/CSP review checklists, SPPermission templates, and IIS CORS / Windows Auth diagnostics.',
+        plannedItems: [
+          'SPFx XSS & Content Security Policy (CSP) pre-release audit checklist',
+          'IIS / ASP.NET Core CORS & credentials: include config reference',
+          'Kerberos double-hop troubleshooting decision tree'
+        ]
+      }
     },
     {
       id: 9,
       phase: 'Phase 4 · Enterprise & Expert',
       title: 'Enterprise Packaging, CDN, App Catalogs & ALM',
       shortTitle: 'Packaging, CDN & ALM',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Full enterprise admin & DevOps depth (zero changes to your test farm): .sppkg internals, Site Collection App Catalogs, On-Prem CDNs & CI/CD.',
       topics: [
         'Production --ship builds & dissecting .sppkg manifests',
         'Web Application vs. Site Collection App Catalog governance',
         'Webpack Bundle Analyzer, externals & performance optimization',
         'Azure DevOps Server CI/CD, PowerShell rollbacks & Add-in migration'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'ALM & Ops Kit',
+        icon: '📦',
+        title: 'Module 09 · Enterprise Packaging, CDN & Rollback Runbook Field Kit',
+        badge: '📦 Production --ship Governance & ALM Playbook',
+        subtitle: 'Planned Module 9 Field Kit with production packaging checklists, On-Prem CDN config templates, and rollback runbooks.',
+        plannedItems: [
+          'gulp bundle --ship & gulp package-solution --ship verification checklist',
+          'App Catalog scope & skipFeatureDeployment governance selector',
+          'Azure DevOps Server YAML & PowerShell rollback runbook template'
+        ]
+      }
     },
     {
       id: 10,
       phase: 'Phase 4 · Enterprise & Expert',
       title: 'Expert Capstone & Final Certification Defense',
       shortTitle: 'Capstone & Certification',
-      status: 'LOCKED',
+      status: 'IN DEVELOPMENT',
       summary: 'Architect and deliver a complete enterprise SPSE Intranet Solution and pass the 25-question Final Expert Certification Exam (85%+).',
       topics: [
         'End-to-end React + Fabric v5 Web Part + Extension + Service Layer',
         'Security audit, permission controls & production deployment runbook',
         '25-question Final Expert Architecture & Troubleshooting Defense'
-      ]
+      ],
+      fieldKit: {
+        tabLabel: 'Capstone Kit',
+        icon: '🏆',
+        title: 'Module 10 · Expert Capstone Architecture & Defense Field Kit',
+        badge: '🏆 End-to-End SPSE Production Readiness Rubric',
+        subtitle: 'Planned Module 10 Field Kit with full architecture defense checklist, performance budget targets, and final submission packager.',
+        plannedItems: [
+          'Capstone architecture & SPSE compatibility sign-off rubric',
+          'Bundle size, accessibility, security & rollback verification scorecard',
+          'Final Certification Defense preparation guide'
+        ]
+      }
     }
   ],
 
@@ -1285,9 +1397,22 @@ window.ACADEMY_CONTENT = {
 
   changelog: [
     {
-      version: 'v2.2',
+      version: 'v2.3',
       date: '2026-11-27',
       status: 'Current Release on main',
+      badgeClass: 'pill-green',
+      reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
+      highlights: [
+        'Simple Automatic 60% Unlock Engine: Reaching `>= 60%` on Lesson Review Checks, Hands-On Lab (Multiple Choice), AND Mastery Test Section A now automatically unlocks the next module immediately — no manual waiting!',
+        'Module 2 Active & Live (7 Chapters · 21 Checks): Released complete **Module 2: Modern JS & TypeScript Essentials for SPSE** (active immediately alongside Module 1), starting with **Chapter 01: Local Setup (VS Code, Node.js & Running JS/TS)**, plus PowerShell analogies, SPSE TS 2.4/3.x compiler guardrails, 20 multiple-choice lab challenges, and a 10-question auto-graded Mastery Test.',
+        'Dedicated Per-Module Field Kit: Every module now has its own Field Kit with tailored instructions — **Module 1** keeps the Read-Only SPSE Farm Field Kit, **Module 2** introduces the **Local VS Code, Node.js & TypeScript Dev Field Kit** (live folder/shell generator, starter `.js`/`.ts` files & setup checklist), and Modules 3–10 include tailored Field Kit blueprints.',
+        'Clear In-Development Status for Modules 03–10: Added visible `In Dev` badges across the sidebar, top notice bar, Roadmap tab, and locked previews so learners clearly see that **Modules 01–02 are active** while **Modules 03–10 are still in development**.'
+      ]
+    },
+    {
+      version: 'v2.2',
+      date: '2026-11-27',
+      status: 'Released on main',
       badgeClass: 'pill-green',
       reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
       highlights: [

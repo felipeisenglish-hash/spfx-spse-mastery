@@ -1,6 +1,6 @@
 # Module 1 (v2) — Hands-On Lab (100% Multiple Choice · 100 Points)
 
-> **Mastery Gate Requirement:** Score **>= 80 / 100** on this Hands-On Lab **AND** **>= 80 / 100** on the Mastery Gate Exam to unlock Module 2.
+> **Simple Automatic Unlock (>= 60%):** Score **>= 60%** on Lesson Review Checks, Hands-On Lab (**>= 60 / 100**), and Mastery Gate Exam Section A (**>= 36 / 60**) to unlock Module 2 automatically!
 >
 > **How to Complete:** Open **http://127.0.0.1:3777** -> click the **Hands-On Lab** tab! All 20 questions across Labs 1A, 1B, and 1C are **interactive multiple-choice** with instant grading, clear explanations, and automatic saving to `submissions/lab-v2-answers.md`.
 

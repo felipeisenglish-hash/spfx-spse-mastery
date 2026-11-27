@@ -1,16 +1,19 @@
 (function () {
   const CONTENT = window.ACADEMY_CONTENT;
+  const EXTRA_MODULES = window.ACADEMY_MODULES || {};
   const LETTERS = ['A', 'B', 'C', 'D'];
+  const PASS_PCT = 60; // Simple automatic unlock threshold: >= 60% on Lesson Checks, Lab, and Exam Sec A
 
   const appState = {
     activeModule: 1,
     activeTab: 'lesson',      // lesson | lab | farmkit | exam | roadmap
-    activeChapter: 'ch1',
-    activeLab: 'lab1a',       // lab1a | lab1b | lab1c
+    activeChapterByModule: { 1: 'ch1', 2: 'm2_ch1' },
+    activeLabByModule: { 1: 'lab1a', 2: 'lab2a' },
     activeHierarchy: 'web',
     activeFile: 0,
     roadmapSearch: '',
     focusMode: false,
+    storageMode: 'local',
     serverData: null,
     saveTimer: null,
   };
@@ -26,6 +29,7 @@
 
   function fmtInline(str) {
     return esc(str)
+      .replace(/``\s*([\s\S]+?)\s*``/g, (_, code) => `<code>${code.replace(/`/g, '&#96;')}</code>`)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   }
@@ -36,7 +40,7 @@
     el.className = 'toast';
     el.textContent = msg;
     stack.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    setTimeout(() => el.remove(), 3600);
   }
 
   async function copyText(text, label) {
@@ -50,9 +54,23 @@
 
   const STORAGE_KEY = 'spfx_mastery_v2_state';
 
+  function createEmptyModProgress() {
+    return {
+      completedChapters: [],
+      chapterQuizAnswers: {},
+      labAnswers: {},
+      labCheckedSections: {},
+      labScore: null,
+      examMcqAnswers: {},
+      examMcqSubmitted: false,
+      examMcqScore: null,
+      examScenarios: { s1: '', s2: '', s3: '', s4: '' },
+    };
+  }
+
   const DEFAULT_CLIENT_STATE = {
-    version: '2.0',
-    unlockedModules: [1],
+    version: '2.3',
+    unlockedModules: [1, 2],
     completedChapters: [],
     chapterQuizAnswers: {},
     labAnswers: {},
@@ -62,12 +80,18 @@
     examMcqSubmitted: false,
     examMcqScore: null,
     examScenarios: { s1: '', s2: '', s3: '', s4: '' },
+    moduleProgress: {},
     farmKit: {
       webUrl: 'https://spse-test.company.local/sites/it',
       listTitle: 'Announcements',
       filterField: 'Status',
       filterValue: 'Active',
       auditChecks: [],
+      mod2: {
+        practiceDir: 'C:\\SPFx-Practice\\module-02',
+        terminalType: 'powershell',
+        checks: [],
+      },
     },
     lastUpdated: null,
   };
@@ -84,8 +108,16 @@
       return {
         ...cloneDefaultState(),
         ...parsed,
+        moduleProgress: { ...(parsed.moduleProgress || {}) },
         examScenarios: { ...cloneDefaultState().examScenarios, ...(parsed.examScenarios || {}) },
-        farmKit: { ...cloneDefaultState().farmKit, ...(parsed.farmKit || {}) },
+        farmKit: {
+          ...cloneDefaultState().farmKit,
+          ...(parsed.farmKit || {}),
+          mod2: {
+            ...cloneDefaultState().farmKit.mod2,
+            ...(parsed.farmKit?.mod2 || {}),
+          },
+        },
       };
     } catch {
       return cloneDefaultState();
@@ -101,26 +133,28 @@
     const el = document.getElementById('sync-status');
     if (!el) return;
     el.classList.toggle('saving', status === 'saving');
-    const resolvedLabel =
-      status === 'ok' && appState.storageMode === 'browser' ? 'Browser Saved' : label;
+    const resolvedLabel = status === 'ok' && appState.storageMode === 'browser' ? 'Browser Saved' : label;
     el.innerHTML = `<span class="sync-dot"></span> ${esc(resolvedLabel)}`;
   }
 
   async function api(url, options = {}) {
     if (appState.storageMode === 'browser') {
       const st = appState.serverData.state;
+      const body = options.body ? JSON.parse(options.body) : {};
+      const modId = Number(body.moduleId || appState.activeModule || 1);
+      const target = getModProgress(modId);
       if (url === '/api/reset/lab') {
-        st.labAnswers = {};
-        st.labCheckedSections = {};
-        st.labScore = null;
+        target.labAnswers = {};
+        target.labCheckedSections = {};
+        target.labScore = null;
         saveBrowserState(st);
         return { ok: true, state: st };
       }
       if (url === '/api/reset/exam') {
-        st.examMcqAnswers = {};
-        st.examMcqSubmitted = false;
-        st.examMcqScore = null;
-        st.examScenarios = { s1: '', s2: '', s3: '', s4: '' };
+        target.examMcqAnswers = {};
+        target.examMcqSubmitted = false;
+        target.examMcqScore = null;
+        target.examScenarios = { s1: '', s2: '', s3: '', s4: '' };
         saveBrowserState(st);
         return { ok: true, state: st };
       }
@@ -139,24 +173,251 @@
     return await res.json();
   }
 
+  // ===== Multi-Module Data & Progress Engine =====
+  function getModuleData(moduleId) {
+    const id = Number(moduleId);
+    const meta = CONTENT.modules.find((m) => m.id === id) || CONTENT.modules[0];
+    if (id === 1) {
+      return {
+        id: 1,
+        hasContent: true,
+        meta,
+        phase: meta.phase,
+        title: meta.title,
+        shortTitle: meta.shortTitle,
+        heroBadge: 'Module 1 (v2) · Built for SharePoint Admins New to SPFx',
+        heroTitle: 'From SharePoint Admin to SPFx Developer on SPSE',
+        heroSubtitle: 'Plain-English explanations paired with Admin analogies, real-world examples, read-only "Check On Any Farm" playbooks, and review questions in every single chapter.',
+        lessonChapters: CONTENT.lessonChapters,
+        labSections: CONTENT.labSections,
+        examMcq: CONTENT.examMcq,
+        examScenarios: CONTENT.examScenarios,
+      };
+    }
+    if (EXTRA_MODULES[id]) {
+      return { hasContent: true, meta, ...EXTRA_MODULES[id] };
+    }
+    return { id, hasContent: false, meta, phase: meta.phase, title: meta.title, shortTitle: meta.shortTitle };
+  }
+
+  function getModProgress(moduleId) {
+    const id = Number(moduleId);
+    const st = appState.serverData?.state;
+    if (!st) return createEmptyModProgress();
+    if (id === 1) return st;
+    if (!st.moduleProgress) st.moduleProgress = {};
+    const key = String(id);
+    if (!st.moduleProgress[key]) {
+      st.moduleProgress[key] = createEmptyModProgress();
+    }
+    return st.moduleProgress[key];
+  }
+
+  function getActiveChapterId(mod) {
+    const saved = appState.activeChapterByModule[mod.id];
+    if (saved && mod.lessonChapters.some((c) => c.id === saved)) return saved;
+    const first = mod.lessonChapters[0]?.id || '';
+    appState.activeChapterByModule[mod.id] = first;
+    return first;
+  }
+
+  function getActiveLabId(mod) {
+    const saved = appState.activeLabByModule[mod.id];
+    if (saved && mod.labSections.some((s) => s.id === saved)) return saved;
+    const first = mod.labSections[0]?.id || '';
+    appState.activeLabByModule[mod.id] = first;
+    return first;
+  }
+
+  function cleanUrl(u) {
+    return String(u || '').trim().replace(/\/+$/, '') || 'https://spse-test.company.local/sites/it';
+  }
+
+  function odataEncode(str) {
+    return encodeURIComponent(String(str || '').replace(/'/g, "''"));
+  }
+
+  function getAllLabQuestions(mod) {
+    return (mod.labSections || []).flatMap((s) => s.questions.map((q) => ({ ...q, sectionId: s.id, sectionTitle: s.shortTitle })));
+  }
+
+  function evaluateModuleGate(moduleId) {
+    const mod = getModuleData(moduleId);
+    if (!mod.hasContent) {
+      return {
+        hasContent: false,
+        checksAnswered: 0, checksCorrect: 0, checksTotal: 0, checksPct: 0, checksPass: false,
+        labAnswered: 0, labQuestions: 0, labEarned: 0, labMax: 100, labPct: 0, labPass: false, perSection: {}, anyChecked: false,
+        examMcqCount: 0, examMcqTotal: 10, examMcqScore: 0, examMcqMax: 60, examPct: 0, examSubmitted: false, examPass: false,
+        scCount: 0, scTotal: 4, examTotalAnswered: 0, examTotalItems: 14,
+        passed: false,
+      };
+    }
+
+    const mp = getModProgress(moduleId);
+
+    // 1. Lesson Review Checks
+    const chAns = mp.chapterQuizAnswers || {};
+    let checksTotal = 0;
+    let checksAnswered = 0;
+    let checksCorrect = 0;
+    mod.lessonChapters.forEach((ch) => {
+      ch.quizzes.forEach((q) => {
+        checksTotal++;
+        if (chAns[q.id] !== undefined) {
+          checksAnswered++;
+          if (chAns[q.id] === q.correctIndex) checksCorrect++;
+        }
+      });
+    });
+    const checksPct = checksTotal > 0 ? Math.round((checksCorrect / checksTotal) * 100) : 0;
+    const checksPass = checksPct >= PASS_PCT;
+
+    // 2. Hands-On Lab (Multiple Choice)
+    const labAnswers = mp.labAnswers || {};
+    const labChecked = mp.labCheckedSections || {};
+    let labAnswered = 0;
+    let labEarned = 0;
+    let labMax = 0;
+    const perSection = {};
+
+    mod.labSections.forEach((sec) => {
+      let secAns = 0;
+      let secEarned = 0;
+      const isChecked = !!labChecked[sec.id];
+      labMax += sec.maxPoints;
+      sec.questions.forEach((q) => {
+        const sel = labAnswers[q.id];
+        if (sel !== undefined) {
+          secAns++;
+          labAnswered++;
+          if (isChecked && sel === q.correctIndex) {
+            secEarned += q.points;
+            labEarned += q.points;
+          }
+        }
+      });
+      perSection[sec.id] = { answered: secAns, total: sec.questions.length, earned: secEarned, max: sec.maxPoints, checked: isChecked };
+    });
+    const anyChecked = Object.values(labChecked).some(Boolean);
+    const labQuestions = getAllLabQuestions(mod).length;
+    const labPct = labMax > 0 ? Math.round((labEarned / labMax) * 100) : 0;
+    const labPass = labPct >= PASS_PCT;
+
+    // 3. Mastery Test Section A (Auto-Graded MCQ)
+    const examMcqAns = mp.examMcqAnswers || {};
+    let examMcqCount = 0;
+    let examMcqScore = 0;
+    let examMcqMax = 0;
+    mod.examMcq.forEach((q) => {
+      examMcqMax += q.points;
+      if (examMcqAns[q.id] !== undefined) {
+        examMcqCount++;
+        if (examMcqAns[q.id] === q.correctIndex) examMcqScore += q.points;
+      }
+    });
+    const examSubmitted = !!mp.examMcqSubmitted;
+    const scoredMcq = examSubmitted ? examMcqScore : 0;
+    const examPct = examMcqMax > 0 ? Math.round((scoredMcq / examMcqMax) * 100) : 0;
+    const examPass = examSubmitted && examPct >= PASS_PCT;
+
+    // Optional Section B scenarios
+    const sc = mp.examScenarios || {};
+    let scCount = 0;
+    (mod.examScenarios || []).forEach((s) => {
+      if (sc[s.key]?.trim().length > 10) scCount++;
+    });
+
+    const passed = checksPass && labPass && examPass;
+    return {
+      hasContent: true,
+      checksAnswered, checksCorrect, checksTotal, checksPct, checksPass,
+      labAnswered, labQuestions, labEarned, labMax, labPct, labPass, perSection, anyChecked,
+      examMcqCount, examMcqTotal: mod.examMcq.length, examMcqScore: scoredMcq, examMcqMax, examPct, examSubmitted, examPass,
+      scCount, scTotal: (mod.examScenarios || []).length,
+      examTotalAnswered: examMcqCount + scCount,
+      examTotalItems: mod.examMcq.length + (mod.examScenarios || []).length,
+      passed,
+    };
+  }
+
+  async function syncUnlocks(announce = true) {
+    const st = appState.serverData?.state;
+    if (!st) return false;
+    if (!Array.isArray(st.unlockedModules)) st.unlockedModules = [1, 2];
+
+    let changed = false;
+    const newlyUnlocked = [];
+
+    // Ensure Modules 1 and 2 are active by default (including upgrades from v2.2 browser storage)
+    [1, 2].forEach((baseId) => {
+      if (!st.unlockedModules.includes(baseId)) {
+        st.unlockedModules.push(baseId);
+        changed = true;
+      }
+    });
+
+    for (let m = 1; m < CONTENT.modules.length; m++) {
+      const gate = evaluateModuleGate(m);
+      if (gate.hasContent && gate.passed && !st.unlockedModules.includes(m + 1)) {
+        st.unlockedModules.push(m + 1);
+        newlyUnlocked.push(m + 1);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      st.unlockedModules = [...new Set(st.unlockedModules)].sort((a, b) => a - b);
+      await api('/api/save/unlocks', {
+        method: 'POST',
+        body: JSON.stringify({ unlockedModules: st.unlockedModules }),
+      });
+      if (announce && newlyUnlocked.length) {
+        const nextId = newlyUnlocked[newlyUnlocked.length - 1];
+        const nextMeta = CONTENT.modules.find((x) => x.id === nextId);
+        toast(`🎉 Passed >= ${PASS_PCT}% on all! Module ${String(nextId).padStart(2, '0')} (${nextMeta?.shortTitle || ''}) is now UNLOCKED!`);
+      }
+    }
+    return changed;
+  }
+
+  function renderUnlockBanner(moduleId) {
+    const gate = evaluateModuleGate(moduleId);
+    if (!gate.passed || moduleId >= CONTENT.modules.length) return '';
+    const nextMeta = CONTENT.modules.find((m) => m.id === moduleId + 1);
+    if (!nextMeta) return '';
+    return `
+      <div class="callout callout-green" style="display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-top:0; margin-bottom:18px">
+        <div>
+          <strong>🎉 Module ${String(moduleId).padStart(2, '0')} Passed! (Checks ${gate.checksPct}% · Lab ${gate.labPct}% · Test ${gate.examPct}%)</strong>
+          <p>You met the >= ${PASS_PCT}% requirement on all sections — <strong>Module ${String(nextMeta.id).padStart(2, '0')}: ${esc(nextMeta.title)}</strong> is now unlocked!</p>
+        </div>
+        <button class="btn btn-primary" data-jump-module="${nextMeta.id}">Start Module ${String(nextMeta.id).padStart(2, '0')} →</button>
+      </div>
+    `;
+  }
+
   function buildSubmissionMarkdown() {
-    const st = appState.serverData.state;
-    const lab = computeLabSummary();
+    const mod = getModuleData(appState.activeModule);
+    const mp = getModProgress(appState.activeModule);
+    const gate = evaluateModuleGate(appState.activeModule);
     const lines = [
-      '# SPFx Mastery Academy v2 — Module 1 Submission Report',
+      `# SPFx Mastery Academy — Module ${mod.id} (${mod.title}) Report`,
       '',
       `**Exported:** ${new Date().toISOString()}`,
-      `**Hands-On Lab (Multiple Choice):** ${lab.totalEarned} / 100 (${lab.totalAnswered}/${lab.totalQuestions} answered)`,
-      `**Mastery Exam Section A (Auto-Graded):** ${st.examMcqSubmitted ? `${st.examMcqScore} / 60` : 'Not submitted yet'}`,
+      `**Lesson Review Checks:** ${gate.checksCorrect} / ${gate.checksTotal} (${gate.checksPct}%)`,
+      `**Hands-On Lab (Multiple Choice):** ${gate.labEarned} / ${gate.labMax} (${gate.labPct}%)`,
+      `**Mastery Exam Section A (Auto-Graded):** ${gate.examSubmitted ? `${gate.examMcqScore} / ${gate.examMcqMax} (${gate.examPct}%)` : 'Not submitted yet'}`,
+      `**Module Gate (>= ${PASS_PCT}% on all):** ${gate.passed ? 'PASSED' : 'IN PROGRESS'}`,
       '',
       '---',
       '',
-      '## Mastery Exam Section B — Short Farm Scenarios (40 Points)',
+      '## Mastery Exam Section B — Short Scenarios (40 Points)',
       '',
     ];
-    CONTENT.examScenarios.forEach((s) => {
+    (mod.examScenarios || []).forEach((s) => {
       lines.push(`### ${s.num} · ${s.title}`);
-      lines.push((st.examScenarios[s.key] || '').trim() || '> (Not answered yet)');
+      lines.push((mp.examScenarios?.[s.key] || '').trim() || '> (Not answered yet)');
       lines.push('');
     });
     return lines.join('\n');
@@ -168,78 +429,12 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'module-01-spse-submission.md';
+    a.download = `module-${String(appState.activeModule).padStart(2, '0')}-spse-submission.md`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast('Downloaded module-01-spse-submission.md!');
-  }
-
-  function cleanUrl(u) {
-    return String(u || '').trim().replace(/\/+$/, '') || 'https://spse-test.company.local/sites/it';
-  }
-
-  function odataEncode(str) {
-    return encodeURIComponent(String(str || '').replace(/'/g, "''"));
-  }
-
-  function getAllLabQuestions() {
-    return CONTENT.labSections.flatMap((s) => s.questions.map((q) => ({ ...q, sectionId: s.id, sectionTitle: s.shortTitle })));
-  }
-
-  function countChapterQuizzesDone() {
-    const ans = appState.serverData?.state?.chapterQuizAnswers || {};
-    let total = 0;
-    let answered = 0;
-    CONTENT.lessonChapters.forEach((ch) => {
-      ch.quizzes.forEach((q) => {
-        total++;
-        if (ans[q.id] !== undefined) answered++;
-      });
-    });
-    return { answered, total };
-  }
-
-  function computeLabSummary() {
-    const answers = appState.serverData?.state?.labAnswers || {};
-    const checked = appState.serverData?.state?.labCheckedSections || {};
-    const allQ = getAllLabQuestions();
-    let totalAnswered = 0;
-    let totalEarned = 0;
-    const perSection = {};
-
-    CONTENT.labSections.forEach((sec) => {
-      let secAns = 0;
-      let secEarned = 0;
-      const isChecked = !!checked[sec.id];
-      sec.questions.forEach((q) => {
-        const sel = answers[q.id];
-        if (sel !== undefined) {
-          secAns++;
-          totalAnswered++;
-          if (isChecked && sel === q.correctIndex) {
-            secEarned += q.points;
-            totalEarned += q.points;
-          }
-        }
-      });
-      perSection[sec.id] = { answered: secAns, total: sec.questions.length, earned: secEarned, max: sec.maxPoints, checked: isChecked };
-    });
-
-    const anyChecked = Object.values(checked).some(Boolean);
-    return { totalAnswered, totalQuestions: allQ.length, totalEarned, anyChecked, perSection };
-  }
-
-  function countExamDone() {
-    const st = appState.serverData?.state || {};
-    const mcqCount = Object.keys(st.examMcqAnswers || {}).length;
-    const sc = st.examScenarios || {};
-    let scCount = 0;
-    ['s1', 's2', 's3', 's4'].forEach((k) => {
-      if (sc[k]?.trim().length > 10) scCount++;
-    });
-    return { mcqCount, scCount, totalDone: mcqCount + scCount, total: 14 };
+    toast(`Downloaded module-${String(appState.activeModule).padStart(2, '0')}-spse-submission.md!`);
   }
 
   // ===== Sidebar & Progress Sync =====
@@ -257,33 +452,38 @@
       group.items.push(m);
     });
 
-    nav.innerHTML = phases
-      .map(
-        (p) => `
+    nav.innerHTML =
+      phases
+        .map(
+          (p) => `
       <div class="nav-phase-label">${esc(p.name)}</div>
       ${p.items
         .map((m) => {
           const isUnlocked = unlocked.includes(m.id);
           const isActive = appState.activeModule === m.id;
+          const gate = evaluateModuleGate(m.id);
+          const isInDev = !gate.hasContent;
+          const statusIcon = gate.passed ? '✓' : isUnlocked ? (isInDev ? '🚧' : '●') : '🔒';
           return `
-          <button class="module-item ${isActive ? 'active' : ''} ${!isUnlocked ? 'locked' : ''}" data-module-id="${m.id}">
+          <button class="module-item ${isActive ? 'active' : ''} ${!isUnlocked ? 'locked' : ''}" data-module-id="${m.id}" title="${isInDev ? 'Still in development — coming in upcoming updates' : esc(m.title)}">
             <span class="module-num">${String(m.id).padStart(2, '0')}</span>
             <span class="module-item-title">${esc(m.shortTitle)}</span>
-            <span class="module-status-icon">${isUnlocked ? '●' : '🔒'}</span>
+            ${isInDev ? '<span class="module-dev-tag">In Dev</span>' : ''}
+            <span class="module-status-icon" style="${gate.passed ? 'color:var(--green);font-weight:800' : ''}">${statusIcon}</span>
           </button>`;
         })
         .join('')}
     `
-      )
-      .join('');
+        )
+        .join('') +
+      `<div class="nav-dev-note">🚧 <strong>Modules 01–02</strong> are active now. <strong>Modules 03–10</strong> are still in development and added in upcoming updates.</div>`;
 
     nav.querySelectorAll('.module-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.moduleId);
         if (unlocked.includes(id)) {
-          appState.activeModule = id;
+          switchModule(id);
           document.getElementById('sidebar').classList.remove('open');
-          renderAll();
         } else {
           openLockedModuleModal(id);
         }
@@ -293,21 +493,49 @@
     updateProgressWidgets();
   }
 
+  function switchModule(moduleId) {
+    appState.activeModule = Number(moduleId);
+    if (appState.activeTab === 'roadmap') {
+      appState.activeTab = 'lesson';
+    }
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function updateProgressWidgets() {
     const unlocked = appState.serverData?.state?.unlockedModules || [1];
-    const checks = countChapterQuizzesDone();
-    const lab = computeLabSummary();
-    const exam = countExamDone();
+    const mod = getModuleData(appState.activeModule);
+    const gate = evaluateModuleGate(appState.activeModule);
 
-    document.getElementById('sidebar-unlocked-label').textContent = `${unlocked.length} / 10 Modules`;
+    document.getElementById('topbar-phase').textContent = mod.phase;
+    document.getElementById('topbar-title').textContent = `Module ${mod.id}: ${mod.title}`;
+
+    const progTitle = document.querySelector('.progress-card-head span');
+    if (progTitle) progTitle.textContent = `Module ${mod.id} Gate (>= ${PASS_PCT}%)`;
+    document.getElementById('sidebar-unlocked-label').textContent = `${unlocked.length} / 10 Unlocked`;
     document.getElementById('sidebar-mastery-bar').style.width = `${Math.max(10, unlocked.length * 10)}%`;
-    document.getElementById('mini-checks-pct').textContent = `${checks.answered}/${checks.total}`;
-    document.getElementById('mini-lab-score').textContent = `${lab.totalEarned}/100`;
-    document.getElementById('mini-exam-pct').textContent = `${exam.totalDone}/${exam.total}`;
 
-    document.getElementById('tab-lesson-badge').textContent = `${checks.answered}/${checks.total}`;
-    document.getElementById('tab-lab-badge').textContent = `${lab.totalEarned}/100`;
-    document.getElementById('tab-exam-badge').textContent = `${exam.totalDone}/${exam.total}`;
+    if (gate.hasContent) {
+      document.getElementById('mini-checks-pct').textContent = `${gate.checksCorrect}/${gate.checksTotal}`;
+      document.getElementById('mini-lab-score').textContent = `${gate.labEarned}/${gate.labMax}`;
+      document.getElementById('mini-exam-pct').textContent = `${gate.examMcqScore}/${gate.examMcqMax}`;
+      document.getElementById('tab-lesson-badge').textContent = `${gate.checksCorrect}/${gate.checksTotal}`;
+      document.getElementById('tab-lab-badge').textContent = `${gate.labEarned}/${gate.labMax}`;
+      document.getElementById('tab-exam-badge').textContent = `${gate.examMcqScore}/${gate.examMcqMax}`;
+    } else {
+      document.getElementById('mini-checks-pct').textContent = 'Soon';
+      document.getElementById('mini-lab-score').textContent = 'Soon';
+      document.getElementById('mini-exam-pct').textContent = 'Soon';
+      document.getElementById('tab-lesson-badge').textContent = 'Soon';
+      document.getElementById('tab-lab-badge').textContent = 'Soon';
+      document.getElementById('tab-exam-badge').textContent = 'Soon';
+    }
+
+    const fkMeta = mod.meta?.fieldKit || { icon: '🧰', tabLabel: 'Field Kit' };
+    const fkIconEl = document.getElementById('tab-fieldkit-icon');
+    const fkLabelEl = document.getElementById('tab-fieldkit-label');
+    if (fkIconEl) fkIconEl.textContent = fkMeta.icon;
+    if (fkLabelEl) fkLabelEl.textContent = fkMeta.tabLabel;
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       const active = btn.dataset.tab === appState.activeTab;
@@ -316,12 +544,39 @@
     });
   }
 
-  // ===== View 1: Interactive Lesson (Admin-Friendly + Purpose + Examples + Farm Checks + 3 Questions Every Chapter!) =====
+  function renderComingSoonModule(mod) {
+    const m = mod.meta;
+    return `
+      <div class="hero-banner">
+        <div>
+          <span class="pill pill-amber">🚧 Still In Development · Unlocked · ${esc(m.phase)}</span>
+          <h2>Module ${String(m.id).padStart(2, '0')}: ${esc(m.title)}</h2>
+          <p>${esc(m.summary)}</p>
+        </div>
+        <button class="btn btn-primary" id="copy-build-module-btn">📋 Copy Request to Generate Module ${m.id}</button>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Module ${String(m.id).padStart(2, '0')} Is Unlocked &amp; Currently In Development</h3>
+        <p class="card-subtitle">You met the >= ${PASS_PCT}% requirement on Module ${m.id - 1}! Modules 03–10 are actively in development — Module ${m.id}'s full interactive chapters, dedicated Field Kit, 20-question Multiple-Choice Lab, and Mastery Test will be released in an upcoming update.</p>
+        <h4 style="margin:16px 0 8px">Planned Topics for Module ${String(m.id).padStart(2, '0')}</h4>
+        <ul style="color:var(--text-secondary); padding-left:20px">
+          ${m.topics.map((t) => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
+  // ===== View 1: Interactive Lesson =====
   function renderLesson() {
-    const completed = appState.serverData?.state?.completedChapters || [];
-    const quizAnswers = appState.serverData?.state?.chapterQuizAnswers || {};
-    const chIdx = CONTENT.lessonChapters.findIndex((c) => c.id === appState.activeChapter);
-    const ch = CONTENT.lessonChapters[chIdx >= 0 ? chIdx : 0];
+    const mod = getModuleData(appState.activeModule);
+    if (!mod.hasContent) return renderComingSoonModule(mod);
+
+    const mp = getModProgress(mod.id);
+    const completed = mp.completedChapters || [];
+    const quizAnswers = mp.chapterQuizAnswers || {};
+    const activeChId = getActiveChapterId(mod);
+    const chIdx = mod.lessonChapters.findIndex((c) => c.id === activeChId);
+    const ch = mod.lessonChapters[chIdx >= 0 ? chIdx : 0];
     const isDone = completed.includes(ch.id);
 
     let interactiveHtml = '';
@@ -384,15 +639,16 @@
     const resolveFarmCmd = (rawCmd) =>
       String(rawCmd || '').replace(/https:\/\/spse-test\.company\.local\/sites\/it/g, activeFarmUrl);
 
+    const fkMeta = mod.meta?.fieldKit || { icon: '🧰', tabLabel: 'Field Kit' };
     const farmChecksHtml = ch.farmChecks?.length
       ? `
       <div class="farm-check-box">
         <div class="farm-check-head">
           <div>
-            <strong style="font-size:14.5px; color:var(--text)">🔍 Check On Any SPSE Farm (100% Read-Only REST API)</strong>
-            <div style="font-size:12px; color:var(--text-muted); margin-top:2px">Auto-filled with your local Farm Field Kit URL: <code>${esc(activeFarmUrl)}</code></div>
+            <strong style="font-size:14.5px; color:var(--text)">${esc(fkMeta.icon)} ${mod.id === 1 ? 'Check On Any SPSE Farm (100% Read-Only REST API)' : 'Try Locally on Your PC (VS Code + Node.js — 100% Safe)'}</strong>
+            ${mod.id === 1 ? `<div style="font-size:12px; color:var(--text-muted); margin-top:2px">Auto-filled with your local Farm Field Kit URL: <code>${esc(activeFarmUrl)}</code></div>` : `<div style="font-size:12px; color:var(--text-muted); margin-top:2px">Need setup instructions or starter <code>.js</code>/<code>.ts</code> files? Open this module's dedicated <strong>${esc(fkMeta.tabLabel)}</strong>!</div>`}
           </div>
-          <button class="btn btn-secondary btn-sm" id="open-farmkit-from-lesson">Change URL in Farm Field Kit →</button>
+          <button class="btn btn-secondary btn-sm" id="open-farmkit-from-lesson">${mod.id === 1 ? 'Change URL in Farm Field Kit →' : `Open ${esc(fkMeta.tabLabel)} →`}</button>
         </div>
         ${ch.farmChecks
           .map((fc, idx) => {
@@ -420,7 +676,7 @@
           <div>
             <span class="pill pill-blue">Chapter ${esc(ch.num)} Review Questions</span>
             <h3 style="margin:6px 0 2px">Check What You Just Learned</h3>
-            <p class="card-subtitle">Answer all ${ch.quizzes.length} quick questions before moving to the next chapter.</p>
+            <p class="card-subtitle">Answer all ${ch.quizzes.length} quick questions (scoring >= ${PASS_PCT}% across chapters counts toward auto-unlocking Module ${mod.id + 1}).</p>
           </div>
           <span class="pill ${chCorrectCount === ch.quizzes.length ? 'pill-green' : 'pill-muted'}">${chCorrectCount} / ${ch.quizzes.length} Correct</span>
         </div>
@@ -460,34 +716,35 @@
       </div>
     `;
 
-    const prevCh = chIdx > 0 ? CONTENT.lessonChapters[chIdx - 1] : null;
-    const nextCh = chIdx < CONTENT.lessonChapters.length - 1 ? CONTENT.lessonChapters[chIdx + 1] : null;
+    const prevCh = chIdx > 0 ? mod.lessonChapters[chIdx - 1] : null;
+    const nextCh = chIdx < mod.lessonChapters.length - 1 ? mod.lessonChapters[chIdx + 1] : null;
 
     return `
+      ${renderUnlockBanner(mod.id)}
       <div class="hero-banner">
         <div>
-          <span class="pill pill-teal">Module 1 (v2) · Built for SharePoint Admins New to SPFx</span>
-          <h2>From SharePoint Admin to SPFx Developer on SPSE</h2>
-          <p>Plain-English explanations paired with Admin analogies, real-world examples, read-only "Check On Any Farm" playbooks, and review questions in every single chapter.</p>
+          <span class="pill pill-teal">${esc(mod.heroBadge)}</span>
+          <h2>${esc(mod.heroTitle)}</h2>
+          <p>${esc(mod.heroSubtitle)}</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap">
-          <button class="btn btn-secondary" id="hero-open-farmkit">🔍 Farm Field Kit</button>
+          <button class="btn btn-secondary" id="hero-open-farmkit">${esc(fkMeta.icon)} ${esc(fkMeta.tabLabel)}</button>
           <button class="btn btn-primary" id="jump-to-lab-btn">Hands-On Lab (MCQ) →</button>
         </div>
       </div>
 
       <div class="lesson-layout">
         <aside class="lesson-toc">
-          <div class="toc-title">Chapters (${completed.length}/${CONTENT.lessonChapters.length})</div>
-          ${CONTENT.lessonChapters
+          <div class="toc-title">Chapters (${completed.length}/${mod.lessonChapters.length})</div>
+          ${mod.lessonChapters
             .map((c) => {
               const done = completed.includes(c.id);
-              const qDone = c.quizzes.filter((q) => quizAnswers[q.id] !== undefined).length;
+              const qCorrect = c.quizzes.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
               return `
               <button class="toc-btn ${c.id === ch.id ? 'active' : ''} ${done ? 'done' : ''}" data-chapter="${c.id}">
                 <span class="toc-check">${done ? '✓' : ''}</span>
                 <span style="min-width:0; flex:1">${esc(c.num)}. ${esc(c.title)}</span>
-                <span class="toc-qcount">${qDone}/${c.quizzes.length}</span>
+                <span class="toc-qcount">${qCorrect}/${c.quizzes.length}</span>
               </button>`;
             })
             .join('')}
@@ -496,7 +753,7 @@
         <article class="card lesson-body">
           <div class="card-header">
             <div>
-              <span class="pill pill-muted">Chapter ${esc(ch.num)} of ${CONTENT.lessonChapters.length} · ${chAnsweredCount}/${ch.quizzes.length} Checks Answered</span>
+              <span class="pill pill-muted">Chapter ${esc(ch.num)} of ${mod.lessonChapters.length} · ${chAnsweredCount}/${ch.quizzes.length} Checks Answered</span>
               <h2 class="card-title" style="font-size:20px; margin-top:6px">${esc(ch.title)}</h2>
               <p class="card-subtitle">${esc(ch.subtitle)}</p>
             </div>
@@ -539,7 +796,22 @@
     `;
   }
 
+  function wireJumpModuleButtons(root) {
+    root.querySelectorAll('[data-jump-module]').forEach((btn) => {
+      btn.addEventListener('click', () => switchModule(Number(btn.dataset.jumpModule)));
+    });
+    root.querySelector('#copy-build-module-btn')?.addEventListener('click', () => {
+      copyText(`Please build the full interactive Module ${appState.activeModule} content on dev!`, `Module ${appState.activeModule} request`);
+    });
+  }
+
   function wireLessonEvents(root) {
+    wireJumpModuleButtons(root);
+    const mod = getModuleData(appState.activeModule);
+    if (!mod.hasContent) return;
+    const mp = getModProgress(mod.id);
+    const activeChId = getActiveChapterId(mod);
+
     root.querySelector('#jump-to-lab-btn')?.addEventListener('click', () => switchTab('lab'));
     root.querySelector('#hero-open-farmkit')?.addEventListener('click', () => switchTab('farmkit'));
     root.querySelector('#open-farmkit-from-lesson')?.addEventListener('click', () => switchTab('farmkit'));
@@ -550,7 +822,7 @@
 
     root.querySelectorAll('[data-chapter]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        appState.activeChapter = btn.dataset.chapter;
+        appState.activeChapterByModule[mod.id] = btn.dataset.chapter;
         renderMain();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
@@ -572,35 +844,30 @@
 
     root.querySelectorAll('[data-ch-quiz]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const qid = btn.dataset.chQuiz;
-        const idx = Number(btn.dataset.optIdx);
-        appState.serverData.state.chapterQuizAnswers[qid] = idx;
-        renderMain();
-        updateProgressWidgets();
-        await saveLessonProgress();
+        mp.chapterQuizAnswers[btn.dataset.chQuiz] = Number(btn.dataset.optIdx);
+        await saveLessonProgress(mod.id);
+        await syncUnlocks(true);
+        renderAll();
       });
     });
 
     root.querySelector('#toggle-chapter-done')?.addEventListener('click', async () => {
-      const list = appState.serverData.state.completedChapters;
-      const i = list.indexOf(appState.activeChapter);
+      const list = mp.completedChapters;
+      const i = list.indexOf(activeChId);
       if (i >= 0) list.splice(i, 1);
-      else list.push(appState.activeChapter);
-      await saveLessonProgress();
+      else list.push(activeChId);
+      await saveLessonProgress(mod.id);
       renderMain();
       updateProgressWidgets();
     });
 
     root.querySelectorAll('[data-goto-chapter]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (btn.id === 'complete-and-next') {
-          const list = appState.serverData.state.completedChapters;
-          if (!list.includes(appState.activeChapter)) {
-            list.push(appState.activeChapter);
-            await saveLessonProgress();
-          }
+        if (btn.id === 'complete-and-next' && !mp.completedChapters.includes(activeChId)) {
+          mp.completedChapters.push(activeChId);
+          await saveLessonProgress(mod.id);
         }
-        appState.activeChapter = btn.dataset.gotoChapter;
+        appState.activeChapterByModule[mod.id] = btn.dataset.gotoChapter;
         renderMain();
         updateProgressWidgets();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -608,59 +875,65 @@
     });
 
     root.querySelector('#finish-lesson-go-lab')?.addEventListener('click', async () => {
-      const list = appState.serverData.state.completedChapters;
-      if (!list.includes(appState.activeChapter)) {
-        list.push(appState.activeChapter);
-        await saveLessonProgress();
+      if (!mp.completedChapters.includes(activeChId)) {
+        mp.completedChapters.push(activeChId);
+        await saveLessonProgress(mod.id);
       }
       switchTab('lab');
     });
   }
 
-  async function saveLessonProgress() {
+  async function saveLessonProgress(moduleId) {
+    const mp = getModProgress(moduleId);
     setSyncState('saving', 'Saving...');
     await api('/api/save/lesson', {
       method: 'POST',
       body: JSON.stringify({
-        completedChapters: appState.serverData.state.completedChapters,
-        chapterQuizAnswers: appState.serverData.state.chapterQuizAnswers,
+        moduleId,
+        completedChapters: mp.completedChapters,
+        chapterQuizAnswers: mp.chapterQuizAnswers,
+        unlockedModules: appState.serverData.state.unlockedModules,
       }),
     });
     setSyncState('ok', 'Synced');
   }
 
-  // ===== View 2: Hands-On Lab (100% MULTIPLE CHOICE — 20 Questions / 100 Points) =====
+  // ===== View 2: Hands-On Lab (100% MULTIPLE CHOICE) =====
   function renderLab() {
-    const st = appState.serverData.state;
-    const summary = computeLabSummary();
-    const sec = CONTENT.labSections.find((s) => s.id === appState.activeLab) || CONTENT.labSections[0];
-    const secStat = summary.perSection[sec.id];
+    const mod = getModuleData(appState.activeModule);
+    if (!mod.hasContent) return renderComingSoonModule(mod);
+
+    const mp = getModProgress(mod.id);
+    const gate = evaluateModuleGate(mod.id);
+    const activeLabId = getActiveLabId(mod);
+    const sec = mod.labSections.find((s) => s.id === activeLabId) || mod.labSections[0];
+    const secStat = gate.perSection[sec.id];
     const isChecked = secStat.checked;
-    const gatePassed = summary.totalEarned >= 80;
 
     return `
+      ${renderUnlockBanner(mod.id)}
       <div class="hero-banner">
         <div>
-          <span class="pill ${gatePassed ? 'pill-green' : 'pill-teal'}">
-            ${gatePassed ? '🎉 LAB GATE PASSED (>= 80/100)' : '100% Multiple Choice · Auto-Graded · >= 80/100 Required'}
+          <span class="pill ${gate.labPass ? 'pill-green' : 'pill-teal'}">
+            ${gate.labPass ? `🎉 LAB PASSED (${gate.labPct}% >= ${PASS_PCT}%)` : `100% Multiple Choice · Auto-Graded · >= ${PASS_PCT}% to Pass`}
           </span>
-          <h2>Module 1 Hands-On Lab — Practical Farm &amp; SPFx Scenarios</h2>
-          <p>Apply every lesson concept across 20 real-world multiple-choice challenges. Select your answers, check your score instantly, and review clear explanations for every question.</p>
+          <h2>Module ${mod.id} Hands-On Lab — ${esc(mod.shortTitle)}</h2>
+          <p>Select your choices across all ${gate.labQuestions} practical scenarios and click <strong>Grade All Lab Questions</strong>. Scoring <strong>>= ${PASS_PCT}%</strong> satisfies the Lab gate automatically!</p>
         </div>
         <div style="text-align:right; min-width:130px">
-          <div style="font-size:26px; font-weight:800; color:${gatePassed ? 'var(--green)' : 'var(--primary)'}">${summary.totalEarned} / 100</div>
-          <div style="font-size:12px; color:var(--text-muted)">${summary.totalAnswered} / ${summary.totalQuestions} Answered</div>
+          <div style="font-size:26px; font-weight:800; color:${gate.labPass ? 'var(--green)' : 'var(--primary)'}">${gate.labEarned} / ${gate.labMax}</div>
+          <div style="font-size:12px; color:var(--text-muted)">${gate.labAnswered} / ${gate.labQuestions} Answered (${gate.labPct}%)</div>
         </div>
       </div>
 
       <div class="subtab-bar">
-        ${CONTENT.labSections
+        ${mod.labSections
           .map((s) => {
-            const stat = summary.perSection[s.id];
+            const stat = gate.perSection[s.id];
             const badgeText = stat.checked ? `${stat.earned}/${stat.max} pts` : `${stat.answered}/${stat.total} picked`;
-            const badgeClass = stat.checked ? (stat.earned >= stat.max * 0.8 ? 'pill-green' : 'pill-amber') : 'pill-muted';
+            const badgeClass = stat.checked ? (stat.earned >= stat.max * (PASS_PCT / 100) ? 'pill-green' : 'pill-amber') : 'pill-muted';
             return `
-            <button class="subtab-card ${appState.activeLab === s.id ? 'active' : ''}" data-lab-sec="${s.id}">
+            <button class="subtab-card ${activeLabId === s.id ? 'active' : ''}" data-lab-sec="${s.id}">
               <div class="subtab-top">
                 <span class="subtab-title">${esc(s.shortTitle)}</span>
                 <span class="pill ${badgeClass}">${esc(badgeText)}</span>
@@ -675,7 +948,7 @@
         <div class="card-header" style="margin-bottom:4px">
           <div>
             <h3 class="card-title">${esc(sec.title)}</h3>
-            <p class="card-subtitle">${esc(sec.desc)} — Click your choice for each scenario, then click <strong>Check ${esc(sec.shortTitle)}</strong> below.</p>
+            <p class="card-subtitle">${esc(sec.desc)} — Click your choice for each scenario, then click <strong>Check ${esc(sec.shortTitle)}</strong> or <strong>Grade All</strong> below.</p>
           </div>
           <span class="pill ${isChecked ? 'pill-teal' : 'pill-muted'}">${isChecked ? `Scored: ${secStat.earned} / ${secStat.max} pts` : `${secStat.answered} / ${secStat.total} Answered`}</span>
         </div>
@@ -683,7 +956,7 @@
 
       ${sec.questions
         .map((q) => {
-          const sel = st.labAnswers[q.id];
+          const sel = mp.labAnswers[q.id];
           const isRight = isChecked && sel === q.correctIndex;
           const isWrong = isChecked && sel !== undefined && sel !== q.correctIndex;
           return `
@@ -733,18 +1006,22 @@
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap">
           <button class="btn btn-secondary" id="check-this-lab-btn">✓ Check ${esc(sec.shortTitle)}</button>
-          <button class="btn btn-primary" id="grade-all-labs-btn">Grade All 20 Lab Questions</button>
+          <button class="btn btn-primary" id="grade-all-labs-btn">Grade All ${gate.labQuestions} Lab Questions</button>
         </div>
       </div>
     `;
   }
 
   function wireLabEvents(root) {
-    const st = appState.serverData.state;
+    wireJumpModuleButtons(root);
+    const mod = getModuleData(appState.activeModule);
+    if (!mod.hasContent) return;
+    const mp = getModProgress(mod.id);
+    const activeLabId = getActiveLabId(mod);
 
     root.querySelectorAll('[data-lab-sec]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        appState.activeLab = btn.dataset.labSec;
+        appState.activeLabByModule[mod.id] = btn.dataset.labSec;
         renderMain();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
@@ -752,66 +1029,68 @@
 
     root.querySelectorAll('[data-lab-q]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const qid = btn.dataset.labQ;
-        const idx = Number(btn.dataset.optIdx);
-        st.labAnswers[qid] = idx;
-        renderMain();
-        updateProgressWidgets();
-        await saveLabState();
+        mp.labAnswers[btn.dataset.labQ] = Number(btn.dataset.optIdx);
+        await saveLabState(mod.id);
+        await syncUnlocks(true);
+        renderAll();
       });
     });
 
     root.querySelector('#check-this-lab-btn')?.addEventListener('click', async () => {
-      st.labCheckedSections[appState.activeLab] = true;
-      await saveLabState();
-      renderMain();
-      updateProgressWidgets();
-      const s = computeLabSummary().perSection[appState.activeLab];
+      mp.labCheckedSections[activeLabId] = true;
+      await saveLabState(mod.id);
+      await syncUnlocks(true);
+      renderAll();
+      const s = evaluateModuleGate(mod.id).perSection[activeLabId];
       toast(`Checked! Score on this section: ${s.earned} / ${s.max} pts`);
     });
 
     root.querySelector('#grade-all-labs-btn')?.addEventListener('click', async () => {
-      CONTENT.labSections.forEach((s) => {
-        st.labCheckedSections[s.id] = true;
+      mod.labSections.forEach((s) => {
+        mp.labCheckedSections[s.id] = true;
       });
-      await saveLabState();
-      renderMain();
-      updateProgressWidgets();
-      const sum = computeLabSummary();
-      toast(`Lab Graded: ${sum.totalEarned} / 100 pts ${sum.totalEarned >= 80 ? '— GATE PASSED!' : '— Review explanations & retry missed!'}`);
+      await saveLabState(mod.id);
+      const unlocked = await syncUnlocks(true);
+      renderAll();
+      const gate = evaluateModuleGate(mod.id);
+      if (!unlocked) {
+        toast(`Lab Graded: ${gate.labEarned} / ${gate.labMax} (${gate.labPct}%) ${gate.labPass ? '— LAB PASSED!' : '— Retry missed to hit >= 60%!'}`);
+      }
     });
 
     root.querySelector('#retry-missed-lab-btn')?.addEventListener('click', async () => {
       let cleared = 0;
-      getAllLabQuestions().forEach((q) => {
-        if (st.labAnswers[q.id] !== q.correctIndex) {
-          delete st.labAnswers[q.id];
+      getAllLabQuestions(mod).forEach((q) => {
+        if (mp.labAnswers[q.id] !== q.correctIndex) {
+          delete mp.labAnswers[q.id];
           cleared++;
         }
       });
-      st.labCheckedSections = {};
-      await saveLabState();
-      renderMain();
-      updateProgressWidgets();
-      toast(cleared > 0 ? `Cleared ${cleared} missed/unanswered question(s) for retry!` : 'All 20 questions are already correct!');
+      mp.labCheckedSections = {};
+      await saveLabState(mod.id);
+      renderAll();
+      toast(cleared > 0 ? `Cleared ${cleared} missed/unanswered question(s) for retry!` : 'All questions are already correct!');
     });
 
     root.querySelector('#reset-all-lab-btn')?.addEventListener('click', async () => {
-      if (!confirm('Reset all 20 Hands-On Lab multiple-choice answers?')) return;
-      const res = await api('/api/reset/lab', { method: 'POST' });
+      if (!confirm(`Reset all Module ${mod.id} Hands-On Lab multiple-choice answers?`)) return;
+      const res = await api('/api/reset/lab', {
+        method: 'POST',
+        body: JSON.stringify({ moduleId: mod.id }),
+      });
       appState.serverData.state = res.state;
-      renderMain();
-      updateProgressWidgets();
+      renderAll();
       toast('Hands-On Lab reset.');
     });
   }
 
-  async function saveLabState() {
-    const st = appState.serverData.state;
-    const sum = computeLabSummary();
-    st.labScore = sum.anyChecked ? sum.totalEarned : null;
-    const details = getAllLabQuestions().map((q) => {
-      const sel = st.labAnswers[q.id];
+  async function saveLabState(moduleId) {
+    const mod = getModuleData(moduleId);
+    const mp = getModProgress(moduleId);
+    const gate = evaluateModuleGate(moduleId);
+    mp.labScore = gate.anyChecked ? gate.labEarned : null;
+    const details = getAllLabQuestions(mod).map((q) => {
+      const sel = mp.labAnswers[q.id];
       const correct = sel === q.correctIndex;
       return {
         id: q.id,
@@ -826,24 +1105,20 @@
     await api('/api/save/lab', {
       method: 'POST',
       body: JSON.stringify({
-        labAnswers: st.labAnswers,
-        labCheckedSections: st.labCheckedSections,
-        labScore: st.labScore,
+        moduleId,
+        labAnswers: mp.labAnswers,
+        labCheckedSections: mp.labCheckedSections,
+        labScore: mp.labScore,
+        unlockedModules: appState.serverData.state.unlockedModules,
         details,
       }),
     });
     setSyncState('ok', 'Synced');
   }
 
-  // ===== View 3: 🔍 FARM FIELD KIT (Go To Any SPSE Farm & Inspect Safely!) =====
+  // ===== View 3: 🔍 FARM FIELD KIT (Pure Read-Only REST API Full URLs) =====
   function buildFarmKitData(fk) {
     const web = cleanUrl(fk.webUrl);
-    let origin = web;
-    try {
-      origin = new URL(web).origin;
-    } catch {
-      origin = web;
-    }
     const listName = String(fk.listTitle || 'Announcements').trim() || 'Announcements';
     const encList = odataEncode(listName);
     const filterField = String(fk.filterField || 'Status').trim() || 'Status';
@@ -945,16 +1220,186 @@
     `;
   }
 
-  function renderFarmKit() {
-    const fk = appState.serverData.state.farmKit;
-    const checks = Array.isArray(fk.auditChecks) ? fk.auditChecks : [];
+  function getMod2Kit(fk) {
+    if (!fk.mod2 || typeof fk.mod2 !== 'object') {
+      fk.mod2 = { practiceDir: 'C:\\SPFx-Practice\\module-02', terminalType: 'powershell', checks: [] };
+    }
+    if (!Array.isArray(fk.mod2.checks)) fk.mod2.checks = [];
+    if (!fk.mod2.practiceDir) fk.mod2.practiceDir = 'C:\\SPFx-Practice\\module-02';
+    if (!fk.mod2.terminalType) fk.mod2.terminalType = 'powershell';
+    return fk.mod2;
+  }
 
+  function buildModule2KitData(fk) {
+    const m2 = getMod2Kit(fk);
+    const dir = String(m2.practiceDir || 'C:\\SPFx-Practice\\module-02').trim() || 'C:\\SPFx-Practice\\module-02';
+    const isCmd = m2.terminalType === 'cmd';
+    const web = cleanUrl(fk.webUrl);
+    const listName = String(fk.listTitle || 'Announcements').trim() || 'Announcements';
+    const encList = odataEncode(listName);
+
+    const commands = [
+      {
+        title: '1. Verify Node.js Is Installed',
+        purpose: 'Run in VS Code Integrated Terminal (Ctrl + ~). Any modern Node.js (v18/v20/v22/v24) works great for Module 2!',
+        cmd: 'node -v'
+      },
+      {
+        title: '2. Verify VS Code CLI Is Available',
+        purpose: 'Confirms Visual Studio Code is installed and `code .` can launch your practice folder from terminal.',
+        cmd: 'code --version'
+      },
+      {
+        title: isCmd ? '3. Verify npm in Command Prompt (cmd)' : '3. Verify npm Safely in PowerShell (Bypass Script Block)',
+        purpose: isCmd
+          ? 'Command Prompt runs npm directly without PowerShell ExecutionPolicy blocks.'
+          : 'On locked-down corporate laptops, PowerShell often blocks npm.ps1 — prefixing with `cmd /c` works with zero policy changes!',
+        cmd: isCmd ? 'npm -v' : 'cmd /c npm -v'
+      },
+      {
+        title: '4. Install VS Code & Node.js LTS via winget (Only If Missing)',
+        purpose: 'Skip this if steps 1 & 2 already printed versions. Official installers: code.visualstudio.com & nodejs.org.',
+        cmd: isCmd
+          ? 'winget install Microsoft.VisualStudioCode && winget install OpenJS.NodeJS.LTS'
+          : 'winget install Microsoft.VisualStudioCode ; winget install OpenJS.NodeJS.LTS'
+      },
+      {
+        title: '5. Create Your Practice Folder & Open in VS Code',
+        purpose: 'Creates a clean folder outside OneDrive/SharePoint sync and opens it directly inside Visual Studio Code.',
+        cmd: isCmd
+          ? `mkdir "${dir}" && cd /d "${dir}" && code .`
+          : `New-Item -ItemType Directory -Force -Path "${dir}" | Out-Null ; Set-Location "${dir}" ; code .`
+      },
+      {
+        title: '6. Run a 1-Line SharePoint REST URL Test in Node.js',
+        purpose: `Builds a full read-only REST URL for "${listName}" right on your PC using JavaScript template literals.`,
+        cmd: `node -e "const web='${web}'; const list='${listName.replace(/'/g, '')}'; console.log(\`\${web}/_api/web/lists/getbytitle('\${encodeURIComponent(list)}')/items?$select=Id,Title&$top=10\`);"`
+      }
+    ];
+
+    const jsStarter = `// Save as: 01-rest-url-and-arrays.js inside ${dir}
+// Run in VS Code Terminal (Ctrl + ~):  node 01-rest-url-and-arrays.js
+
+const webUrl = '${web}';
+const listTitle = '${listName.replace(/'/g, '')}';
+
+// 1. Template literal (just like PowerShell "$webUrl/...")
+const restUrl = \`\${webUrl}/_api/web/lists/getbytitle('\${encodeURIComponent(listTitle)}')/items?$select=Id,Title,Priority&$top=10\`;
+console.log('Generated SPSE REST URL:\\n', restUrl);
+
+// 2. Simulated SharePoint REST API v1 JSON payload (odata=nometadata)
+const sharePointResponse = {
+  value: [
+    { Id: 1, Title: 'SPSE Patch Window', Priority: 'High' },
+    { Id: 2, Title: 'Office Kitchen Notice', Priority: 'Low' },
+    { Id: 3, Title: 'SSL Cert Renewal', Priority: 'High' }
+  ]
+};
+
+// 3. Filter (Where-Object) + Map (Select-Object)
+const urgentTitles = sharePointResponse.value
+  .filter((item) => item.Priority === 'High')
+  .map((item) => \`#\${item.Id}: \${item.Title}\`);
+
+console.log('\\nUrgent Items Found:', urgentTitles.length);
+console.log(urgentTitles);`;
+
+    const tsStarter = `// Save as: 02-spse-types-and-async.ts inside ${dir}
+// Open in VS Code — built-in TypeScript IntelliSense checks types live as you edit!
+// Try changing item.Title to item.Titl to watch VS Code catch the typo immediately.
+
+export interface IAnnouncementItem {
+  Id: number;
+  Title: string;
+  Author?: { Title: string };
+  Description?: string | null;
+}
+
+// SPSE-SAFE (TS 2.4 / 3.x compatible): Avoid ?. and ?? — use explicit && and || guards!
+export function formatAuthor(item: IAnnouncementItem): string {
+  const authorName = item && item.Author && item.Author.Title ? item.Author.Title : 'System';
+  const summary = item.Description || '(No description provided)';
+  return \`\${item.Title} — by \${authorName} [\${summary}]\`;
+}
+
+// Defensive async/await pattern for SPHttpClient / fetch
+export async function checkStatusExample(statusCode: number): Promise<string> {
+  const fakeResponse = { ok: statusCode >= 200 && statusCode < 300, status: statusCode };
+  if (!fakeResponse.ok) {
+    throw new Error(\`SharePoint returned HTTP \${fakeResponse.status} (403 = Access Denied, 404 = Not Found)\`);
+  }
+  return 'HTTP 200 OK — Safe to call response.json()!';
+}`;
+
+    return {
+      commands,
+      starterFiles: [
+        {
+          filename: '01-rest-url-and-arrays.js',
+          runHint: 'Save in your practice folder, then run: node 01-rest-url-and-arrays.js',
+          code: jsStarter
+        },
+        {
+          filename: '02-spse-types-and-async.ts',
+          runHint: 'Open in VS Code to test live TypeScript red squigglies & SPSE TS 2.4/3.x safe patterns',
+          code: tsStarter
+        }
+      ],
+      sampleRestPreview: `${web}/_api/web/lists/getbytitle('${encList}')/items?$select=Id,Title&$top=10`
+    };
+  }
+
+  function renderModule2KitGenerated(fk) {
+    const data = buildModule2KitData(fk);
+    return `
+      <h3 style="margin:18px 0 8px">1. Step-by-Step PC Setup &amp; Verification Commands (Copy into VS Code Terminal <code>Ctrl + ~</code>)</h3>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--text-secondary)">Runs 100% locally on your Windows computer — zero contact with your SharePoint Server farm. Switch the Terminal Shell dropdown above anytime if PowerShell blocks <code>npm</code> scripts.</p>
+      <div class="kit-grid">
+        ${data.commands
+          .map(
+            (item, i) => `
+          <div class="kit-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px">
+              <strong style="font-size:13.6px">${esc(item.title)}</strong>
+              <button class="btn btn-secondary btn-sm" data-kit-copy="${esc(item.cmd)}" data-kit-label="Command #${i + 1}">📋 Copy</button>
+            </div>
+            <p style="margin:0; font-size:12.6px; color:var(--text-secondary)">${fmtInline(item.purpose)}</p>
+            <code class="farm-cmd">${esc(item.cmd)}</code>
+          </div>`
+          )
+          .join('')}
+      </div>
+
+      <h3 style="margin:24px 0 8px">2. Starter Practice Files for VS Code (Copy-Paste &amp; Run Locally)</h3>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--text-secondary)">Create these two files inside your practice folder in VS Code to practice every concept from Chapters 01–07 safely on your laptop.</p>
+      <div class="kit-grid">
+        ${data.starterFiles
+          .map(
+            (f) => `
+          <div class="kit-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px">
+              <div>
+                <strong style="font-size:14px">📄 ${esc(f.filename)}</strong>
+                <div style="font-size:12px; color:var(--text-muted); margin-top:2px">${esc(f.runHint)}</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" data-kit-copy="${esc(f.code)}" data-kit-label="${esc(f.filename)}">📋 Copy File</button>
+            </div>
+            <pre class="code-block" style="margin:4px 0 0; max-height:320px; overflow:auto"><code>${esc(f.code)}</code></pre>
+          </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function renderModule1FarmKit(fk, fkMeta) {
+    const checks = Array.isArray(fk.auditChecks) ? fk.auditChecks : [];
     return `
       <div class="hero-banner">
         <div>
-          <span class="pill pill-green">🛡️ 100% Read-Only REST API · Works On ANY SharePoint Server SE Farm</span>
-          <h2>Portable SPSE Farm Field Kit</h2>
-          <p>Enter ANY SharePoint Server Subscription Edition site URL &amp; list name below to generate ready-to-copy <strong>full URLs</strong> (no placeholders!) — also auto-fills every Lesson chapter's "Check On Any Farm" box locally.</p>
+          <span class="pill pill-green">${esc(fkMeta.badge)}</span>
+          <h2>${esc(fkMeta.title)}</h2>
+          <p>Enter ANY SharePoint Server Subscription Edition site URL &amp; list name below to generate ready-to-copy <strong>full URLs</strong> (no placeholders!) — also auto-fills every Module 1 Lesson chapter's "Check On Any Farm" box locally.</p>
         </div>
       </div>
 
@@ -964,7 +1409,7 @@
             <h3 class="card-title">Target Farm Configuration (Updates Every Command Live)</h3>
             <p class="card-subtitle">Saved locally in your workspace only — nothing is ever sent to your SharePoint server.</p>
           </div>
-          <span class="pill pill-teal">Live Generator</span>
+          <span class="pill pill-teal">Module 01 Live Generator</span>
         </div>
         <div class="farm-input-grid">
           <div>
@@ -1012,7 +1457,120 @@
     `;
   }
 
+  function renderModule2DevKit(fk, mod, fkMeta) {
+    const m2 = getMod2Kit(fk);
+    const checklist = mod.fieldKitChecklist || [];
+    const checks = m2.checks || [];
+    return `
+      <div class="hero-banner">
+        <div>
+          <span class="pill pill-teal">${esc(fkMeta.badge)}</span>
+          <h2>${esc(fkMeta.title)}</h2>
+          <p>Everything you need to configure <strong>VS Code + Node.js</strong> on your Windows computer, verify your terminal setup, and run starter JavaScript &amp; TypeScript files locally before touching any SharePoint Server.</p>
+        </div>
+        <button class="btn btn-secondary" data-jump-module="1" data-jump-tab="farmkit">🔍 Need M1 SPSE REST Kit?</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="margin-bottom:4px">
+          <div>
+            <h3 class="card-title">Local PC Sandbox Settings (Updates Every Command &amp; Starter File Live)</h3>
+            <p class="card-subtitle">Saved locally in your workspace only — customize your folder path and preferred terminal shell.</p>
+          </div>
+          <span class="pill pill-blue">Module 02 Live Generator</span>
+        </div>
+        <div class="farm-input-grid">
+          <div>
+            <label class="field-label">Local Practice Folder (Outside OneDrive)</label>
+            <input class="input-text" id="fk2-practiceDir" value="${esc(m2.practiceDir)}" placeholder="C:\\SPFx-Practice\\module-02" />
+          </div>
+          <div>
+            <label class="field-label">VS Code Terminal Shell</label>
+            <select class="input-text" id="fk2-terminalType">
+              <option value="powershell" ${m2.terminalType !== 'cmd' ? 'selected' : ''}>PowerShell (Default — uses cmd /c for npm)</option>
+              <option value="cmd" ${m2.terminalType === 'cmd' ? 'selected' : ''}>Command Prompt (cmd)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Sample SPSE Site URL</label>
+            <input class="input-text" id="fk2-webUrl" value="${esc(fk.webUrl)}" placeholder="https://spse-test.company.local/sites/it" />
+          </div>
+          <div>
+            <label class="field-label">Sample List Title</label>
+            <input class="input-text" id="fk2-listTitle" value="${esc(fk.listTitle)}" placeholder="Announcements" />
+          </div>
+        </div>
+      </div>
+
+      <div id="farmkit-mod2-generated">${renderModule2KitGenerated(fk)}</div>
+
+      <div class="card" style="margin-top:24px">
+        <div class="card-header" style="margin-bottom:6px">
+          <div>
+            <h3 class="card-title">3. Module 02 Local Dev Setup &amp; Practice Checklist</h3>
+            <p class="card-subtitle">Complete these 6 quick steps on your laptop to verify VS Code, Node.js, and TypeScript IntelliSense are ready.</p>
+          </div>
+          <span class="pill ${checks.length === checklist.length ? 'pill-green' : 'pill-muted'}" id="fk2-audit-pill">${checks.length} / ${checklist.length} Checked</span>
+        </div>
+        <div class="audit-checklist">
+          ${checklist
+            .map((item) => {
+              const isChecked = checks.includes(item.id);
+              return `
+              <label class="audit-item ${isChecked ? 'checked' : ''}">
+                <input type="checkbox" data-mod2-check="${item.id}" ${isChecked ? 'checked' : ''} />
+                <span>${fmtInline(item.text)}</span>
+              </label>`;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPlannedModuleFieldKit(mod, fkMeta) {
+    const items = fkMeta.plannedItems || [];
+    return `
+      <div class="hero-banner">
+        <div>
+          <span class="pill pill-blue">${esc(fkMeta.badge || `Module ${String(mod.id).padStart(2, '0')} Field Kit`)}</span>
+          <h2>${esc(fkMeta.title || `Module ${String(mod.id).padStart(2, '0')} Field Kit`)}</h2>
+          <p>${esc(fkMeta.subtitle || 'Dedicated hands-on instructions and copyable toolkits for this module.')}</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <button class="btn btn-secondary" data-jump-module="1" data-jump-tab="farmkit">🔍 M1 SPSE Farm Kit</button>
+          <button class="btn btn-secondary" data-jump-module="2" data-jump-tab="farmkit">💻 M2 Dev Field Kit</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Dedicated Instructions Planned for Module ${String(mod.id).padStart(2, '0')}</h3>
+        <p class="card-subtitle">Every module in SPFx Mastery Academy gets its own tailored Field Kit when its curriculum ships on <code>dev</code>.</p>
+        <ul style="color:var(--text-secondary); padding-left:20px; margin-top:12px">
+          ${items.map((t) => `<li style="margin-bottom:8px">${esc(t)}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
+  function renderFarmKit() {
+    const mod = getModuleData(appState.activeModule);
+    const fk = appState.serverData.state.farmKit;
+    const fkMeta = mod.meta?.fieldKit || {
+      tabLabel: 'Field Kit',
+      icon: '🧰',
+      title: `Module ${String(mod.id).padStart(2, '0')} Field Kit`,
+      badge: `Module ${String(mod.id).padStart(2, '0')} Toolkit`,
+      subtitle: ''
+    };
+
+    if (mod.id === 1) return renderModule1FarmKit(fk, fkMeta);
+    if (mod.id === 2) return renderModule2DevKit(fk, mod, fkMeta);
+    return renderPlannedModuleFieldKit(mod, fkMeta);
+  }
+
   function wireFarmKitEvents(root) {
+    const mod = getModuleData(appState.activeModule);
     const fk = appState.serverData.state.farmKit;
 
     function wireCopyButtons(scope) {
@@ -1023,34 +1581,90 @@
 
     wireCopyButtons(root);
 
-    ['webUrl', 'listTitle', 'filterField', 'filterValue'].forEach((field) => {
-      const inp = root.querySelector(`#fk-${field}`);
-      if (!inp) return;
-      inp.addEventListener('input', () => {
-        fk[field] = inp.value;
-        const container = root.querySelector('#farmkit-generated-cards');
-        container.innerHTML = renderFarmKitCards(fk);
-        wireCopyButtons(container);
-        scheduleSaveFarmKit();
+    root.querySelectorAll('[data-jump-module]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetMod = Number(btn.dataset.jumpModule);
+        const targetTab = btn.dataset.jumpTab || 'farmkit';
+        const unlocked = appState.serverData?.state?.unlockedModules || [1];
+        if (!unlocked.includes(targetMod)) {
+          openLockedModal(targetMod);
+          return;
+        }
+        appState.activeModule = targetMod;
+        appState.activeTab = targetTab;
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
 
-    root.querySelectorAll('[data-audit-id]').forEach((cb) => {
-      cb.addEventListener('change', () => {
-        const id = cb.dataset.auditId;
-        if (!Array.isArray(fk.auditChecks)) fk.auditChecks = [];
-        const i = fk.auditChecks.indexOf(id);
-        if (cb.checked && i < 0) fk.auditChecks.push(id);
-        if (!cb.checked && i >= 0) fk.auditChecks.splice(i, 1);
-        cb.closest('.audit-item').classList.toggle('checked', cb.checked);
-        const pill = root.querySelector('#fk-audit-pill');
-        if (pill) {
-          pill.textContent = `${fk.auditChecks.length} / ${CONTENT.sppkgAuditChecklist.length} Checked`;
-          pill.className = `pill ${fk.auditChecks.length === CONTENT.sppkgAuditChecklist.length ? 'pill-green' : 'pill-muted'}`;
-        }
-        scheduleSaveFarmKit();
+    if (mod.id === 1) {
+      ['webUrl', 'listTitle', 'filterField', 'filterValue'].forEach((field) => {
+        const inp = root.querySelector(`#fk-${field}`);
+        if (!inp) return;
+        inp.addEventListener('input', () => {
+          fk[field] = inp.value;
+          const container = root.querySelector('#farmkit-generated-cards');
+          container.innerHTML = renderFarmKitCards(fk);
+          wireCopyButtons(container);
+          scheduleSaveFarmKit();
+        });
       });
-    });
+
+      root.querySelectorAll('[data-audit-id]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const id = cb.dataset.auditId;
+          if (!Array.isArray(fk.auditChecks)) fk.auditChecks = [];
+          const i = fk.auditChecks.indexOf(id);
+          if (cb.checked && i < 0) fk.auditChecks.push(id);
+          if (!cb.checked && i >= 0) fk.auditChecks.splice(i, 1);
+          cb.closest('.audit-item').classList.toggle('checked', cb.checked);
+          const pill = root.querySelector('#fk-audit-pill');
+          if (pill) {
+            pill.textContent = `${fk.auditChecks.length} / ${CONTENT.sppkgAuditChecklist.length} Checked`;
+            pill.className = `pill ${fk.auditChecks.length === CONTENT.sppkgAuditChecklist.length ? 'pill-green' : 'pill-muted'}`;
+          }
+          scheduleSaveFarmKit();
+        });
+      });
+    } else if (mod.id === 2) {
+      const m2 = getMod2Kit(fk);
+      const refreshMod2 = () => {
+        const container = root.querySelector('#farmkit-mod2-generated');
+        if (!container) return;
+        container.innerHTML = renderModule2KitGenerated(fk);
+        wireCopyButtons(container);
+        scheduleSaveFarmKit();
+      };
+
+      const dirInp = root.querySelector('#fk2-practiceDir');
+      if (dirInp) dirInp.addEventListener('input', () => { m2.practiceDir = dirInp.value; refreshMod2(); });
+
+      const termSel = root.querySelector('#fk2-terminalType');
+      if (termSel) termSel.addEventListener('change', () => { m2.terminalType = termSel.value; refreshMod2(); });
+
+      const urlInp = root.querySelector('#fk2-webUrl');
+      if (urlInp) urlInp.addEventListener('input', () => { fk.webUrl = urlInp.value; refreshMod2(); });
+
+      const listInp = root.querySelector('#fk2-listTitle');
+      if (listInp) listInp.addEventListener('input', () => { fk.listTitle = listInp.value; refreshMod2(); });
+
+      const checklistTotal = (mod.fieldKitChecklist || []).length;
+      root.querySelectorAll('[data-mod2-check]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const id = cb.dataset.mod2Check;
+          const i = m2.checks.indexOf(id);
+          if (cb.checked && i < 0) m2.checks.push(id);
+          if (!cb.checked && i >= 0) m2.checks.splice(i, 1);
+          cb.closest('.audit-item').classList.toggle('checked', cb.checked);
+          const pill = root.querySelector('#fk2-audit-pill');
+          if (pill) {
+            pill.textContent = `${m2.checks.length} / ${checklistTotal} Checked`;
+            pill.className = `pill ${m2.checks.length === checklistTotal ? 'pill-green' : 'pill-muted'}`;
+          }
+          scheduleSaveFarmKit();
+        });
+      });
+    }
   }
 
   function scheduleSaveFarmKit() {
@@ -1065,58 +1679,62 @@
     }, 600);
   }
 
-  // ===== View 4: Mastery Gate Test (v2 — Section A: 10 Auto-Graded MCQ [60 pts] + Section B: 4 Short Admin Scenarios [40 pts]) =====
+  // ===== View 4: Mastery Gate Test (Auto-Unlocks Next Module at >= 60% on All!) =====
   function renderExam() {
-    const st = appState.serverData.state;
-    const labSum = computeLabSummary();
-    const examStat = countExamDone();
-    const submitted = !!st.examMcqSubmitted;
-    const mcqScore = st.examMcqScore ?? 0;
+    const mod = getModuleData(appState.activeModule);
+    if (!mod.hasContent) return renderComingSoonModule(mod);
+
+    const mp = getModProgress(mod.id);
+    const gate = evaluateModuleGate(mod.id);
+    const submitted = gate.examSubmitted;
 
     return `
+      ${renderUnlockBanner(mod.id)}
       <div class="hero-banner">
         <div>
-          <span class="pill pill-amber">Mastery Gate · >= 80% on Lab AND >= 80% on Test Unlocks Module 2</span>
-          <h2>Module 1 — Mastery Gate Exam (100 Points)</h2>
-          <p><strong>Section A (60 pts):</strong> 10 multiple-choice questions graded instantly on submit. <strong>Section B (40 pts):</strong> 4 short real-world admin scenarios reviewed by your mentor.</p>
+          <span class="pill ${gate.passed ? 'pill-green' : 'pill-amber'}">
+            ${gate.passed ? `🎉 MODULE ${mod.id} PASSED — MODULE ${mod.id + 1} UNLOCKED` : `Simple Auto-Unlock · >= ${PASS_PCT}% on Checks, Lab & Section A Unlocks Module ${mod.id + 1}`}
+          </span>
+          <h2>Module ${mod.id} — Mastery Gate Exam (100 Points)</h2>
+          <p><strong>Section A (60 pts — Auto-Graded):</strong> Score at least <strong>${Math.ceil((gate.examMcqMax * PASS_PCT) / 100)} / ${gate.examMcqMax} (${PASS_PCT}%)</strong> alongside >= ${PASS_PCT}% on Lesson Checks &amp; Hands-On Lab to unlock Module ${mod.id + 1} automatically! <strong>Section B (40 pts):</strong> Optional short scenarios for extra practice or mentor review.</p>
         </div>
         <div style="text-align:right">
-          <div style="font-size:22px; font-weight:800; color:var(--primary)">${submitted ? `${mcqScore}/60 + Sec B` : `${examStat.totalDone} / 14`}</div>
-          <div style="font-size:12px; color:var(--text-muted)">${submitted ? 'Section A Auto-Graded' : 'Items Answered'}</div>
+          <div style="font-size:22px; font-weight:800; color:${gate.examPass ? 'var(--green)' : 'var(--primary)'}">${submitted ? `${gate.examMcqScore}/${gate.examMcqMax} (${gate.examPct}%)` : `${gate.examMcqCount} / ${gate.examMcqTotal}`}</div>
+          <div style="font-size:12px; color:var(--text-muted)">${submitted ? 'Section A Auto-Graded' : 'Section A Picked'}</div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header" style="margin-bottom:6px">
           <div>
-            <h3 class="card-title">Module 1 Unlock Readiness</h3>
-            <p class="card-subtitle">When Section A is submitted and Section B is filled, copy the prompt below and send it in chat to unlock Module 2!</p>
+            <h3 class="card-title">Automatic Unlock Checklist for Module ${String(mod.id + 1).padStart(2, '0')}</h3>
+            <p class="card-subtitle">Hit <strong>>= ${PASS_PCT}%</strong> on all 3 boxes below and Module ${String(mod.id + 1).padStart(2, '0')} unlocks automatically right away.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap">
             <button class="btn btn-secondary btn-sm" id="download-report-btn">⬇️ Download Report (.md)</button>
-            <button class="btn btn-primary btn-sm" id="copy-grade-prompt-btn">📋 Copy Mentor Grading Prompt</button>
+            <button class="btn btn-ghost btn-sm" id="copy-grade-prompt-btn">📋 Copy Mentor Review Prompt</button>
           </div>
         </div>
         <div class="readiness-grid">
           <div class="readiness-box">
-            <span class="gate-mini-label">Hands-On Lab (MCQ — 100 pts)</span>
-            <strong style="font-size:16px; color:${labSum.totalEarned >= 80 ? 'var(--green)' : 'var(--amber)'}">${labSum.totalEarned} / 100 ${labSum.totalEarned >= 80 ? '✓' : ''}</strong>
+            <span class="gate-mini-label">1. Lesson Review Checks (>= ${PASS_PCT}%)</span>
+            <strong style="font-size:16px; color:${gate.checksPass ? 'var(--green)' : 'var(--amber)'}">${gate.checksCorrect} / ${gate.checksTotal} (${gate.checksPct}%) ${gate.checksPass ? '✓' : ''}</strong>
           </div>
           <div class="readiness-box">
-            <span class="gate-mini-label">Exam Section A (Auto — 60 pts)</span>
-            <strong style="font-size:16px; color:${submitted && mcqScore >= 48 ? 'var(--green)' : 'var(--primary)'}">${submitted ? `${mcqScore} / 60` : `${examStat.mcqCount} / 10 Picked`}</strong>
+            <span class="gate-mini-label">2. Hands-On Lab MCQ (>= ${PASS_PCT}%)</span>
+            <strong style="font-size:16px; color:${gate.labPass ? 'var(--green)' : 'var(--amber)'}">${gate.labEarned} / ${gate.labMax} (${gate.labPct}%) ${gate.labPass ? '✓' : ''}</strong>
           </div>
           <div class="readiness-box">
-            <span class="gate-mini-label">Exam Section B (Scenarios — 40 pts)</span>
-            <strong style="font-size:16px">${examStat.scCount} / 4 Answered</strong>
+            <span class="gate-mini-label">3. Mastery Test Sec A (>= ${PASS_PCT}%)</span>
+            <strong style="font-size:16px; color:${gate.examPass ? 'var(--green)' : 'var(--primary)'}">${submitted ? `${gate.examMcqScore} / ${gate.examMcqMax} (${gate.examPct}%) ${gate.examPass ? '✓' : ''}` : `${gate.examMcqCount} / ${gate.examMcqTotal} Picked`}</strong>
           </div>
         </div>
       </div>
 
-      <h3 style="margin:22px 0 10px">Section A — Core Mastery Multiple Choice (10 Questions · 60 Points)</h3>
-      ${CONTENT.examMcq
+      <h3 style="margin:22px 0 10px">Section A — Core Mastery Multiple Choice (${gate.examMcqTotal} Questions · ${gate.examMcqMax} Points)</h3>
+      ${mod.examMcq
         .map((q) => {
-          const sel = st.examMcqAnswers[q.id];
+          const sel = mp.examMcqAnswers[q.id];
           const isRight = submitted && sel === q.correctIndex;
           const isWrong = submitted && sel !== undefined && sel !== q.correctIndex;
           return `
@@ -1124,7 +1742,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px">
               <strong>${esc(q.id)}</strong>
               <span class="pill ${isRight ? 'pill-green' : isWrong ? 'pill-red' : 'pill-muted'}">
-                ${submitted ? (isRight ? '✓ 6/6 pts' : '✕ 0/6 pts') : '6 pts'}
+                ${submitted ? (isRight ? `✓ ${q.points}/${q.points} pts` : `✕ 0/${q.points} pts`) : `${q.points} pts`}
               </span>
             </div>
             <p style="margin:0 0 8px; font-weight:600; color:var(--text)">${fmtInline(q.question)}</p>
@@ -1157,8 +1775,8 @@
         })
         .join('')}
 
-      <h3 style="margin:26px 0 10px">Section B — Short Real-World Farm Scenarios (4 Questions · 40 Points)</h3>
-      ${CONTENT.examScenarios
+      <h3 style="margin:26px 0 10px">Section B — Short Real-World Scenarios (Optional Self-Practice / Mentor Review · 40 Points)</h3>
+      ${mod.examScenarios
         .map(
           (s) => `
         <div class="mcq-card">
@@ -1167,7 +1785,7 @@
             <span class="pill pill-teal">${s.pts} pts</span>
           </div>
           <p style="margin:0 0 10px; color:var(--text-secondary)">${fmtInline(s.prompt)}</p>
-          <textarea class="input-area" rows="3" data-exam-sc="${s.key}" placeholder="Write a clear, concise 2–4 sentence answer in your own words...">${esc(st.examScenarios[s.key])}</textarea>
+          <textarea class="input-area" rows="3" data-exam-sc="${s.key}" placeholder="Optional short answer in your own words (does not block automatic >= 60% unlock)...">${esc(mp.examScenarios?.[s.key])}</textarea>
         </div>`
         )
         .join('')}
@@ -1176,74 +1794,85 @@
         <button class="btn btn-ghost btn-sm" id="reset-exam-btn">Reset Exam</button>
         <div style="display:flex; gap:8px; flex-wrap:wrap">
           <button class="btn btn-secondary" id="save-exam-btn">Save Draft</button>
-          <button class="btn btn-primary" id="submit-exam-btn">✓ Submit Exam &amp; Grade Section A</button>
+          <button class="btn btn-primary" id="submit-exam-btn">✓ Submit Exam &amp; Auto-Unlock Next Module</button>
         </div>
       </div>
     `;
   }
 
   function wireExamEvents(root) {
-    const st = appState.serverData.state;
+    wireJumpModuleButtons(root);
+    const mod = getModuleData(appState.activeModule);
+    if (!mod.hasContent) return;
+    const mp = getModProgress(mod.id);
 
     root.querySelectorAll('[data-exam-q]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        st.examMcqAnswers[btn.dataset.examQ] = Number(btn.dataset.optIdx);
-        renderMain();
-        updateProgressWidgets();
-        await saveExamState(false);
+        mp.examMcqAnswers[btn.dataset.examQ] = Number(btn.dataset.optIdx);
+        await saveExamState(mod.id, mp.examMcqSubmitted);
+        await syncUnlocks(true);
+        renderAll();
       });
     });
 
     root.querySelectorAll('[data-exam-sc]').forEach((ta) => {
       ta.addEventListener('input', () => {
-        st.examScenarios[ta.dataset.examSc] = ta.value;
+        if (!mp.examScenarios) mp.examScenarios = {};
+        mp.examScenarios[ta.dataset.examSc] = ta.value;
         setSyncState('saving', 'Saving...');
         clearTimeout(appState.saveTimer);
-        appState.saveTimer = setTimeout(() => saveExamState(false), 650);
+        appState.saveTimer = setTimeout(() => saveExamState(mod.id, mp.examMcqSubmitted), 650);
       });
     });
 
     root.querySelector('#save-exam-btn')?.addEventListener('click', async () => {
-      await saveExamState(false);
-      toast('Saved exam draft to submissions/test-answers.md');
+      await saveExamState(mod.id, mp.examMcqSubmitted);
+      toast('Saved exam draft!');
     });
 
     root.querySelector('#submit-exam-btn')?.addEventListener('click', async () => {
-      await saveExamState(true);
-      renderMain();
-      updateProgressWidgets();
-      toast(`Section A Graded: ${st.examMcqScore} / 60 pts! Copy the grading prompt to grade Section B.`);
+      await saveExamState(mod.id, true);
+      const unlocked = await syncUnlocks(true);
+      renderAll();
+      const gate = evaluateModuleGate(mod.id);
+      if (!unlocked) {
+        if (gate.passed) {
+          toast(`Module ${mod.id} passed (${gate.examPct}%) — Module ${mod.id + 1} is unlocked!`);
+        } else {
+          toast(`Section A Graded: ${gate.examMcqScore} / ${gate.examMcqMax} (${gate.examPct}%). Hit >= ${PASS_PCT}% on Checks, Lab & Sec A to unlock Module ${mod.id + 1}!`);
+        }
+      }
     });
 
     root.querySelector('#download-report-btn')?.addEventListener('click', async () => {
-      await saveExamState(st.examMcqSubmitted);
+      await saveExamState(mod.id, mp.examMcqSubmitted);
       downloadSubmissionReport();
     });
 
     root.querySelector('#copy-grade-prompt-btn')?.addEventListener('click', async () => {
-      await saveExamState(st.examMcqSubmitted);
-      await copyText(
-        'Grade my Module 1 (v2) Hands-On Lab and Mastery Gate Exam — check if I passed >= 80% to unlock Module 2!',
-        'Mentor Grading Prompt'
-      );
+      await saveExamState(mod.id, mp.examMcqSubmitted);
+      await copyText(`Review my Module ${mod.id} Section B short answers and give me feedback!`, 'Mentor Review Prompt');
     });
 
     root.querySelector('#reset-exam-btn')?.addEventListener('click', async () => {
-      if (!confirm('Reset all Mastery Gate Exam answers?')) return;
-      const res = await api('/api/reset/exam', { method: 'POST' });
+      if (!confirm(`Reset all Module ${mod.id} Mastery Gate Exam answers?`)) return;
+      const res = await api('/api/reset/exam', {
+        method: 'POST',
+        body: JSON.stringify({ moduleId: mod.id }),
+      });
       appState.serverData.state = res.state;
-      renderMain();
-      updateProgressWidgets();
+      renderAll();
       toast('Mastery Exam reset.');
     });
   }
 
-  async function saveExamState(submitNow) {
-    const st = appState.serverData.state;
-    if (submitNow) st.examMcqSubmitted = true;
+  async function saveExamState(moduleId, submitNow) {
+    const mod = getModuleData(moduleId);
+    const mp = getModProgress(moduleId);
+    if (submitNow) mp.examMcqSubmitted = true;
     let score = 0;
-    const mcqDetails = CONTENT.examMcq.map((q) => {
-      const sel = st.examMcqAnswers[q.id];
+    const mcqDetails = mod.examMcq.map((q) => {
+      const sel = mp.examMcqAnswers[q.id];
       const correct = sel === q.correctIndex;
       if (correct) score += q.points;
       return {
@@ -1252,16 +1881,18 @@
         correct,
       };
     });
-    st.examMcqScore = st.examMcqSubmitted ? score : null;
+    mp.examMcqScore = mp.examMcqSubmitted ? score : null;
 
     setSyncState('saving', 'Saving...');
     await api('/api/save/exam', {
       method: 'POST',
       body: JSON.stringify({
-        examMcqAnswers: st.examMcqAnswers,
-        examMcqSubmitted: st.examMcqSubmitted,
-        examMcqScore: st.examMcqScore,
-        examScenarios: st.examScenarios,
+        moduleId,
+        examMcqAnswers: mp.examMcqAnswers,
+        examMcqSubmitted: mp.examMcqSubmitted,
+        examMcqScore: mp.examMcqScore,
+        examScenarios: mp.examScenarios,
+        unlockedModules: appState.serverData.state.unlockedModules,
         mcqDetails,
       }),
     });
@@ -1292,32 +1923,42 @@
   }
 
   function renderRoadmap() {
-    const unlocked = appState.serverData?.state?.unlockedModules || [1];
+    const unlocked = appState.serverData?.state?.unlockedModules || [1, 2];
 
     return `
       <div class="hero-banner">
         <div>
-          <span class="pill pill-teal">Zero to Enterprise Architect</span>
+          <span class="pill pill-teal">Zero to Enterprise Architect · Simple Auto-Unlock</span>
           <h2>10-Module SPSE SPFx Mastery Roadmap</h2>
-          <p>Pass each module's Mastery Gate (>= 80% on Hands-On Lab AND >= 80% on Mastery Test) to unlock the next level.</p>
+          <p><strong>Modules 01 &amp; 02 are live and active!</strong> Score <strong>>= ${PASS_PCT}%</strong> on Lesson Review Checks, Hands-On Lab, and Mastery Test Section A to unlock each next module automatically.</p>
         </div>
+      </div>
+
+      <div class="callout callout-amber" style="margin-top:0; margin-bottom:18px">
+        <strong>🚧 Curriculum Development Status: Modules 01–02 Active · Modules 03–10 Still In Development</strong>
+        <p>Modules 01 and 02 include complete interactive chapters, dedicated per-module Field Kits, 20-question Multiple-Choice Labs, and Mastery Tests. <strong>Modules 03 through 10 are still in development</strong> and are being built and validated continuously in upcoming releases.</p>
       </div>
 
       <div class="roadmap-grid">
         ${CONTENT.modules
           .map((m) => {
             const isUnlocked = unlocked.includes(m.id);
+            const gate = evaluateModuleGate(m.id);
+            const isInDev = !gate.hasContent;
+            const pillLabel = gate.passed ? '✓ PASSED' : isInDev ? (isUnlocked ? '🚧 UNLOCKED · IN DEV' : '🚧 IN DEVELOPMENT') : '● ACTIVE';
+            const pillClass = gate.passed ? 'pill-green' : isInDev ? 'pill-amber' : 'pill-green';
             return `
             <div class="roadmap-card ${isUnlocked ? 'unlocked' : ''}">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap">
                 <span class="pill pill-muted">${esc(m.phase)}</span>
-                <span class="pill ${isUnlocked ? 'pill-green' : 'pill-muted'}">${isUnlocked ? '● UNLOCKED' : '🔒 LOCKED'}</span>
+                <span class="pill ${pillClass}">${pillLabel}</span>
               </div>
               <h3 style="margin:6px 0 6px; font-size:15.5px">Module ${String(m.id).padStart(2, '0')}: ${esc(m.title)}</h3>
               <p style="margin:0 0 10px; font-size:13px; color:var(--text-secondary)">${esc(m.summary)}</p>
-              <ul style="margin:0; padding-left:18px; font-size:12.5px; color:var(--text-muted)">
+              <ul style="margin:0 0 12px; padding-left:18px; font-size:12.5px; color:var(--text-muted)">
                 ${m.topics.map((t) => `<li>${esc(t)}</li>`).join('')}
               </ul>
+              ${isUnlocked ? `<button class="btn btn-secondary btn-sm" data-jump-module="${m.id}">${isInDev ? `Preview Module ${String(m.id).padStart(2, '0')} →` : `Open Module ${String(m.id).padStart(2, '0')} →`}</button>` : ''}
             </div>`;
           })
           .join('')}
@@ -1386,6 +2027,7 @@
   }
 
   function wireRoadmapEvents(root) {
+    wireJumpModuleButtons(root);
     const inp = root.querySelector('#roadmap-search-input');
     const tbody = root.querySelector('#roadmap-matrix-body');
     if (inp && tbody) {
@@ -1412,10 +2054,37 @@
   function openLockedModuleModal(moduleId) {
     const m = CONTENT.modules.find((x) => x.id === moduleId);
     if (!m) return;
+    const prevId = moduleId - 1;
+    const prevGate = evaluateModuleGate(prevId);
+
+    const statusRows = prevGate.hasContent
+      ? `
+        <div class="readiness-grid" style="margin:12px 0">
+          <div class="readiness-box">
+            <span class="gate-mini-label">M${prevId} Lesson Checks</span>
+            <strong style="color:${prevGate.checksPass ? 'var(--green)' : 'var(--amber)'}">${prevGate.checksPct}% / ${PASS_PCT}% ${prevGate.checksPass ? '✓' : ''}</strong>
+          </div>
+          <div class="readiness-box">
+            <span class="gate-mini-label">M${prevId} Hands-On Lab</span>
+            <strong style="color:${prevGate.labPass ? 'var(--green)' : 'var(--amber)'}">${prevGate.labPct}% / ${PASS_PCT}% ${prevGate.labPass ? '✓' : ''}</strong>
+          </div>
+          <div class="readiness-box">
+            <span class="gate-mini-label">M${prevId} Mastery Test</span>
+            <strong style="color:${prevGate.examPass ? 'var(--green)' : 'var(--amber)'}">${prevGate.examPct}% / ${PASS_PCT}% ${prevGate.examPass ? '✓' : ''}</strong>
+          </div>
+        </div>`
+      : '';
+
+    const targetMod = getModuleData(moduleId);
+    const isInDev = !targetMod.hasContent;
+
     openModal(`
       <div class="card-header">
         <div>
-          <span class="pill pill-muted">🔒 Locked Module Preview · ${esc(m.phase)}</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap">
+            <span class="pill pill-muted">🔒 Locked Module Preview · ${esc(m.phase)}</span>
+            ${isInDev ? '<span class="pill pill-amber">🚧 Still In Development</span>' : ''}
+          </div>
           <h2 class="card-title" style="margin-top:8px; font-size:20px">Module ${String(m.id).padStart(2, '0')}: ${esc(m.title)}</h2>
         </div>
         <button class="icon-btn" data-close-modal aria-label="Close">✕</button>
@@ -1425,9 +2094,10 @@
       <ul style="color:var(--text-secondary); padding-left:20px">
         ${m.topics.map((t) => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}
       </ul>
+      ${statusRows}
       <div class="callout callout-amber">
-        <strong>How to Unlock Module ${m.id}</strong>
-        <p>Pass every prerequisite module with <strong>>= 80% on the Hands-On Lab AND >= 80% on the Mastery Gate Exam</strong>, then ask your mentor in chat to grade and unlock the next module!</p>
+        <strong>${isInDev ? `🚧 In Development + Simple Auto-Unlock (>= ${PASS_PCT}%)` : `Simple Auto-Unlock for Module ${m.id}`}</strong>
+        <p>${isInDev ? `<strong>Modules 03–10 are still in development</strong> and will be released in upcoming updates. ` : ''}Score <strong>>= ${PASS_PCT}% on Lesson Checks, Hands-On Lab, AND Mastery Test Section A</strong> in Module ${prevId} — Module ${m.id} unlocks automatically right away!</p>
       </div>
     `);
   }
@@ -1561,23 +2231,18 @@
     try {
       const res = await fetch('/api/state', { headers: { Accept: 'application/json' } });
       const ct = res.headers.get('content-type') || '';
-      if (!res.ok || !ct.includes('application/json')) {
-        throw new Error('Static host mode');
-      }
+      if (!res.ok || !ct.includes('application/json')) throw new Error('Static host mode');
       appState.storageMode = 'local';
       appState.serverData = await res.json();
       setSyncState('ok', 'Synced');
-      renderAll();
     } catch {
       appState.storageMode = 'browser';
-      appState.serverData = {
-        version: '2.0',
-        mode: 'static',
-        state: loadBrowserState(),
-      };
+      appState.serverData = { version: '2.3', mode: 'static', state: loadBrowserState() };
       setSyncState('ok', 'Browser Saved');
-      renderAll();
     }
+
+    await syncUnlocks(true);
+    renderAll();
   }
 
   init();

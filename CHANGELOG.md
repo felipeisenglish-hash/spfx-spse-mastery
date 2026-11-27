@@ -5,6 +5,17 @@ Content is **AI-generated and reviewed by Felipe Coutinho Ferrezin**, developed 
 
 ---
 
+## [v2.3] - 2026-11-27 *(Released on `main`)*
+
+### Added & Changed (Simple Automatic 60% Unlock Engine, Module 2 Active + Local Setup & Per-Module Field Kits)
+- **Automatic `>= 60%` Unlock Engine:** Reaching `>= 60%` across Lesson Review Checks, Hands-On Lab (Multiple Choice), AND Mastery Test Section A now unlocks the next module automatically in both Local Node and GitHub Pages modes — zero manual approval wait!
+- **Module 2 Active & Live (`Modern JS & TypeScript Essentials for SPSE` — 7 Chapters · 21 Checks):** Active immediately alongside Module 1, starting with **Chapter 01: Local Setup (VS Code, Node.js & Running JS/TS)** covering what to install on Windows, Integrated Terminal basics, and corporate PowerShell policy tips, followed by 6 Admin-to-Developer JS/TS chapters (PowerShell analogies, SPSE TypeScript 2.4/3.x compiler guardrails), 20 Multiple-Choice Hands-On Lab challenges (100 pts), and a 10-question auto-graded Mastery Test (60 pts + optional scenarios).
+- **Dedicated Per-Module Field Kit:** Every module now has its own Field Kit tab with tailored instructions — **Module 1** keeps the Read-Only SPSE Farm Field Kit, **Module 2** adds the **Local VS Code, Node.js & TypeScript Dev Field Kit** (folder/shell command generator, PowerShell vs. `cmd` switcher, starter `.js`/`.ts` files, and 6-item setup checklist), and Modules 3–10 include dedicated Field Kit blueprints.
+- **Clear In-Development Indicators for Modules 03–10:** Added visible `In Dev` badges and notices in the sidebar, top bar, Roadmap tab, and locked module modals indicating that **Modules 01–02 are active** while **Modules 03–10 are still in development**.
+- **Multi-Module Progress Persistence:** Upgraded server & browser storage to track every module and per-module Field Kit independently while keeping all existing Module 1 scores intact.
+
+---
+
 ## [v2.2] - 2026-11-27 *(Released on `main`)*
 
 ### Changed (Responsive UX & Wide-Monitor Readability)

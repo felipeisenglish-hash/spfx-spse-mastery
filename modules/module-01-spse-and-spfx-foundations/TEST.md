@@ -1,10 +1,10 @@
 # Module 1 (v2) — Mastery Gate Exam (100 Points)
 
-> **Passing Threshold:** **>= 80 / 100** on this Mastery Gate Exam **AND** **>= 80 / 100** on the Hands-On Lab to unlock **Module 2**.
+> **Simple Automatic Unlock (>= 60%):** Score **>= 60%** on Lesson Review Checks, Hands-On Lab (**>= 60 / 100**), and Mastery Gate Exam Section A (**>= 36 / 60**) to unlock **Module 2** automatically!
 >
 > **How to Complete:** Open **http://127.0.0.1:3777** -> click the **Mastery Test** tab (enable **Focus** mode for distraction-free testing!).
-> - **Section A (10 Multiple-Choice Questions · 60 pts):** Graded immediately when you submit!
-> - **Section B (4 Short Admin/SPFx Scenarios · 40 pts):** Auto-saved to `submissions/test-answers.md` for your mentor to grade and unlock Module 2.
+> - **Section A (10 Multiple-Choice Questions · 60 pts):** Graded immediately when you submit — hitting **>= 36 / 60 (60%)** satisfies the Exam unlock gate!
+> - **Section B (4 Short Admin/SPFx Scenarios · 40 pts):** Optional practice & mentor review — auto-saved to `submissions/test-answers.md` without blocking automatic progression.
 
 ## Section A: Core Mastery Multiple Choice (10 Questions · 60 Points — Auto-Graded in Web App)
 Covers: `site` vs. `web`, Classic vs. Modern boundaries, SPSE SPFx v1.4.1/v1.5 ceiling & Node v8, React Class Components vs. Hooks, Local vs. Hosted Workbench impact, `.sppkg` GUID/version/CDN rules, SharePoint REST API v1 `$select`/`$top` & encoding, offline `.sppkg` auditing, and SPFx user security context.
