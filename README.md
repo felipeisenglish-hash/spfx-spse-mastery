@@ -33,7 +33,12 @@ Designed specifically for **SharePoint Administrators and beginners entering SPF
 
 > Full history in [`CHANGELOG.md`](./CHANGELOG.md).
 
-### `v2.1` (Current Release on `main`)
+### `v2.2` (Current Release on `main`)
+- **Adaptive Wide-Monitor Layout:** Removed the fixed `1160px` centered cap so the workspace adapts fluidly across laptops (`1280px`), Full HD (`1920px`), and ultrawides with zero wasted left margin.
+- **Left-Aligned Full-Title Chapters Rail:** Positioned the Chapters menu flush left beside the sidebar (`248px–310px`) with full readable chapter titles.
+- **Readable Table Columns & Adaptive Grids:** Wrapped long URL code pills cleanly inside tables, expanded `PURPOSE` columns, and upgraded Farm Field Kit & Roadmap grids to `auto-fit`.
+
+### `v2.1` (Released on `main`)
 - **Validated Pure SharePoint REST API v1 (`GET`) Only:** Removed deprecated `_spPageContextInfo`, `.CanvasZone` checks, and `/_vti_pvt/service.cnf` across all Lessons, Farm Field Kit, Lab 1C, and Mastery Test.
 - **Full URLs Everywhere + Live Auto-Fill:** Eliminated `<webUrl>` / `<your-spse-site>` placeholders; entering your SPSE site URL once in **Farm Field Kit** auto-fills every Lesson chapter's farm checks locally.
 - **Optional Server Admin Drawer:** Tucked read-only `Get-SP*` PowerShell commands into a collapsible optional drawer inside Farm Field Kit.

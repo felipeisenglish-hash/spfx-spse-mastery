@@ -1285,10 +1285,10 @@ window.ACADEMY_CONTENT = {
 
   changelog: [
     {
-      version: 'v2.2 (dev)',
+      version: 'v2.2',
       date: '2026-11-27',
-      status: 'In Development · Pending Main Promotion',
-      badgeClass: 'pill-amber',
+      status: 'Current Release on main',
+      badgeClass: 'pill-green',
       reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
       highlights: [
         'Wide-Monitor Adaptive Layout: Removed the cramped `1160px` centered cap so the workspace adapts smoothly to standard laptops, Full HD (`1920px`), and ultrawide monitors with zero wasted left margin.',
@@ -1300,7 +1300,7 @@ window.ACADEMY_CONTENT = {
     {
       version: 'v2.1',
       date: '2026-11-27',
-      status: 'Current Release on main',
+      status: 'Released on main',
       badgeClass: 'pill-green',
       reviewer: 'AI-Generated · Reviewed by Felipe Coutinho Ferrezin',
       highlights: [

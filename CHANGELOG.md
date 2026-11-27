@@ -5,7 +5,7 @@ Content is **AI-generated and reviewed by Felipe Coutinho Ferrezin**, developed 
 
 ---
 
-## [v2.2 — dev] - 2026-11-27 *(In Development — Pending Validation for Promotion to `main`)*
+## [v2.2] - 2026-11-27 *(Released on `main`)*
 
 ### Changed (Responsive UX & Wide-Monitor Readability)
 - **Adaptive Monitor Layout:** Removed the fixed `1160px` centered cap so the workspace scales fluidly across laptop (`1280px`), Full HD (`1920px`), and ultrawide monitors without large empty side margins.
